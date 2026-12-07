@@ -93,10 +93,12 @@ try {
 
     Write-Host "Waiting for GitHub Pages release $stamp..."
     $published = $false
-    for ($attempt = 1; $attempt -le 60; $attempt++) {
+    for ($attempt = 1; $attempt -le 180; $attempt++) {
         try {
-            $deployed = Invoke-RestMethod `
-                "$pagesUrl/version.json?release=$stamp-$attempt"
+            $content = (Invoke-WebRequest -UseBasicParsing `
+                "$pagesUrl/version.json?release=$stamp-$attempt").Content
+            $deployed = $content.TrimStart([char]0xFEFF) |
+                ConvertFrom-Json
             if ([string]$deployed.release -eq $stamp) {
                 $published = $true
                 break
