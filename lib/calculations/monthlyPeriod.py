@@ -26,14 +26,9 @@ def dominantMonthKey(start, startDay=1):
         start.year, start.month, 1)
     end = monthStartDate(
         year, month, startDay) - timedelta(days=1)
-    counts = {}
-    current = start
-    while current <= end:
-        key = current.isoformat()[:7]
-        counts[key] = counts.get(key, 0) + 1
-        current += timedelta(days=1)
-    return max(
-        counts, key=lambda key: (counts[key], key))
+    days = (end - start).days + 1
+    firstDays = min(days, monthrange(start.year, start.month)[1] - start.day + 1)
+    return (end if days - firstDays >= firstDays else start).isoformat()[:7]
 
 
 def movementMonthKey(value, startDay=1):

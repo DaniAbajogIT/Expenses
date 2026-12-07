@@ -8884,11 +8884,15 @@ class TestImportWindows(unittest.TestCase):
                           app.periodMonths.get(), app.summary.get()), previous)
 
     def testDefaultPeriodAndAutomaticPeriodControls(self):
+        from refreshApplication import refreshApplicationAction
         for day in ("2023-02-27", "2023-02-28", "2024-02-29", "2024-03-01"):
             saveMovement(self.connection, day, "Ingreso", day, "1")
         with patch("Expenses.date", wraps=date) as clock:
             clock.today.return_value = date(2024, 2, 29)
-            app = Application(self.root, self.connection)
+            with patch("Expenses.refreshApplicationAction", wraps=refreshApplicationAction) as refresh, patch.object(self.root, "report_callback_exception") as callbackError:
+                app = Application(self.root, self.connection)
+            refresh.assert_called_once()
+            callbackError.assert_not_called()
             self.assertEqual(app.period, ("2023-03-01", "2024-02-29"))
             self.assertEqual(len(app.table.get_children()), 1)
             self.assertEqual(app.periodMonths.get(), "12")

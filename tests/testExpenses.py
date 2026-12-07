@@ -15,7 +15,7 @@ from deleteMovement import deleteMovement
 from formatAmount import formatAmount
 from getMovements import getMovements
 from manageCategoryActions import suggestBudgetStart
-from monthlyPeriod import monthKeyRange
+from monthlyPeriod import dominantMonthKey, monthKeyRange
 from openDatabase import openDatabase
 from parseAmount import parseAmount
 from planBudgetPeriods import formatPeriodEnd, formatPeriodStart, planBudgetPeriods
@@ -30,6 +30,11 @@ class TestExpenses(unittest.TestCase):
         self.assertEqual(
             monthKeyRange("2026-12", 25),
             ("2026-11-25", "2026-12-24"))
+        self.assertEqual(dominantMonthKey(date(2026, 4, 16), 16), "2026-05")
+        self.assertEqual(dominantMonthKey(date(2026, 1, 16), 16), "2026-01")
+        self.assertEqual(
+            monthKeyRange("2024-02", 31),
+            ("2024-01-31", "2024-02-28"))
 
     def testSuggestBudgetStartFitsLatestPeriod(self):
         with patch("manageCategoryActions.date", wraps=date) as today:

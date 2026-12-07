@@ -36,8 +36,8 @@ class TableFilterActions4Mixin:
         hidden = []
         for item in self.items:
             if item in self.pinnedItems: continue
-            values = self.table.item(item, "values")
-            matches = not needle or any(needle in str(value).casefold() for value in values)
+            matches = not needle or any(
+                needle in str(value).casefold() for value in self.table.item(item, "values"))
             if matches:
                 for column, (selectedValues, start, end) in self.columnFilters.items():
                     value = str(self.table.set(item, column))

@@ -129,6 +129,8 @@ def bindConceptTableActions(self, categoryRow, conceptsTableFrame):
     self.conceptConnection = None
     self.conceptItems = {}
     self.conceptMembers = {}
+    self.reducedConceptMembers = {}
+    self.conceptMovementIds = {}
     self.allMovements = []
     self.conceptInitialValue = ""
     self.conceptTextEditor = ttk.Entry(self.conceptsTable)

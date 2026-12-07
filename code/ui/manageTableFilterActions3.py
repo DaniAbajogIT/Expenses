@@ -31,20 +31,24 @@ class TableFilterActions3Mixin:
 
     def applyCategoryRowColors(self):
         if not self.categoryColumn or self.categoryColumn not in self.table["columns"]: return
+        visualization = getTableVisualization(self.table)
+        useText, useCell = visualization["categoryText"], visualization["categoryCells"]
+        configured = set()
         for item in self.items:
-            tags = tuple(tag for tag in self.table.item(item, "tags")
+            currentTags = tuple(self.table.item(item, "tags"))
+            tags = tuple(tag for tag in currentTags
                          if not tag.startswith("__category_row_") and not tag.startswith("__stripe"))
             category = str(self.table.set(item, self.categoryColumn)).strip()
             color = self.categoryColors.get(category)
-            useText = getTableVisualization(self.table)["categoryText"]
-            useCell = getTableVisualization(self.table)["categoryCells"]
             if color and (useText or useCell):
                 tag = f"__category_row_{int(useCell)}_{color[1:]}"
                 background = color if useCell else ""
                 foreground = "white" if useCell else color
-                self.table.tag_configure(tag, background=background, foreground=foreground)
+                if tag not in configured:
+                    self.table.tag_configure(tag, background=background, foreground=foreground)
+                    configured.add(tag)
                 tags += (tag,)
-            self.table.item(item, tags=tags)
+            if currentTags != tags: self.table.item(item, tags=tags)
 
     def load(self):
         self.parsedAmounts.clear()
@@ -59,8 +63,6 @@ class TableFilterActions3Mixin:
             self.updateHeading(column)
         if self.sortColumn is not None:
             self.sortItems()
-        self.applyCategoryRowColors()
-        boldIncomeRows(self.table)
         self.apply()
         self.fitWhenMapped()
 

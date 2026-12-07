@@ -136,23 +136,33 @@ def stripeRows(table):
             rgb = table.winfo_rgb(background)
             color = "#{:02x}{:02x}{:02x}".format(*(int(value / 257 * 0.95) for value in rgb))
             table.tag_configure(f"__stripe_{color[1:]}", background=color)
+    alternateRows = getTableVisualization(table)["alternateRows"]
+    styleName = table.cget("style")
+    defaultBackground = ttk.Style(table).lookup(styleName, "background") if alternateRows and styleName else ""
+    backgrounds, stripeColors, configured = {}, {}, set()
     for index, item in enumerate(table.get_children()):
-        tags = tuple(tag for tag in table.item(item, "tags") if not tag.startswith("__stripe"))
+        currentTags = tuple(table.item(item, "tags"))
+        tags = tuple(tag for tag in currentTags if not tag.startswith("__stripe"))
         desired = tags
-        if getTableVisualization(table)["alternateRows"] and index % 2:
-            background = next((table.tag_configure(tag, "background") for tag in tags
-                               if table.tag_configure(tag, "background")), "")
-            if not background and table.cget("style"):
-                background = ttk.Style(table).lookup(table.cget("style"), "background")
-            if background:
-                rgb = table.winfo_rgb(background)
-                color = "#{:02x}{:02x}{:02x}".format(*(int(value / 257 * 0.95) for value in rgb))
-            else:
-                color = "#f2f6fa"
+        if alternateRows and index % 2:
+            background = defaultBackground
+            for tag in tags:
+                if tag not in backgrounds: backgrounds[tag] = str(table.tag_configure(tag, "background"))
+                if backgrounds[tag]:
+                    background = backgrounds[tag]
+                    break
+            background = str(background)
+            if background not in stripeColors:
+                rgb = table.winfo_rgb(background) if background else None
+                stripeColors[background] = ("#{:02x}{:02x}{:02x}".format(
+                    *(int(value / 257 * 0.95) for value in rgb)) if rgb else "#f2f6fa")
+            color = stripeColors[background]
             stripe = f"__stripe_{color[1:]}"
-            table.tag_configure(stripe, background=color)
+            if stripe not in configured:
+                table.tag_configure(stripe, background=color)
+                configured.add(stripe)
             desired += (stripe,)
-        if tuple(table.item(item, "tags")) != desired: table.item(item, tags=desired)
+        if currentTags != desired: table.item(item, tags=desired)
     table._columnLines.schedule()
 
 

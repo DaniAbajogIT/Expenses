@@ -3,8 +3,6 @@ import io
 from datetime import date, datetime, time
 from pathlib import Path
 
-from openpyxl import load_workbook
-
 from detectTable import parses
 from parseBankAmount import parseBankAmount
 from parseBankDate import parseBankDate
@@ -21,6 +19,8 @@ def readTextTable(path):
 
 
 def readExcelTable(path):
+    from openpyxl import load_workbook
+
     workbook = load_workbook(path, data_only=True, read_only=False)
     tables = [
         (sheet, table)

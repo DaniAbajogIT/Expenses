@@ -2,6 +2,7 @@ import re
 import sqlite3
 import tkinter as tk
 import unicodedata
+from functools import lru_cache
 from tkinter import messagebox, ttk
 
 from configureToolWindow import configureToolWindow, scheduleToolWindowPlacement
@@ -10,6 +11,7 @@ from filterTable import TableFilter
 from filterCategoryPopup import bindCategoryPopup
 
 
+@lru_cache(maxsize=8192)
 def normalizeConcept(text):
     normalized = unicodedata.normalize("NFKD", text.casefold())
     return " ".join("".join(character if character.isalnum() else " " for character in normalized if not unicodedata.combining(character)).split())
@@ -33,6 +35,7 @@ def matchesConcept(pattern, normalized):
     return bool(pattern and (pattern in normalized or (pattern == "amazon" and "amazo" in normalized.split())))
 
 
+@lru_cache(maxsize=8192)
 def conceptWithoutReference(description):
     leading = re.match(
         r"^\s*(?:n(?:[º°o.]*)?[\s:#-]*)?[0-9]{3,}"

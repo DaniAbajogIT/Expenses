@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 
@@ -25,5 +26,9 @@ def useEnvironment():
 
     projectPath = Path(__file__).resolve().parents[2]
     requirements = projectPath / "config" / "requirements.txt"
+    fingerprint = sha256(requirements.read_bytes()).hexdigest()
+    fingerprintPath = environment / "requirements.sha256"
+    if fingerprintPath.is_file() and fingerprintPath.read_text(encoding="ascii") == fingerprint: return
     print("Checking Expenses dependencies...", flush=True)
     subprocess.run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(requirements)], check=True)
+    fingerprintPath.write_text(fingerprint, encoding="ascii")

@@ -145,7 +145,6 @@ class Application(
         initializeViewSettings(self)
         self.restoringView = False
         self.refresh()
-        self.updateMonthlyDetail()
 
 
 

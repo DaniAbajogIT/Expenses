@@ -125,7 +125,7 @@ class ManageExpensePeriodRangeMixin:
         self.appliedPeriodInputs = (start, end)
         self.periodMonths.set(periodMonths)
         self.appliedPeriodMonths = periodMonths
-        self.refresh()
+        if not self.restoringView: self.refresh()
         return True
 
     def restorePeriodInputs(self):
