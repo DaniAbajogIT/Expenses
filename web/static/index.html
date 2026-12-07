@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174b69">
+  <title>Expenses Web</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <div>
+      <p class="eyebrow">Expenses</p>
+      <h1 id="databaseName">Loading database…</h1>
+    </div>
+    <button id="refreshButton" type="button">Refresh</button>
+  </header>
+  <main>
+    <section id="tokenPanel" class="token-panel" hidden>
+      <h2>Private access</h2>
+      <p>Enter the token printed by the Expenses Web server.</p>
+      <form id="tokenForm">
+        <input id="tokenInput" type="password" autocomplete="off" required>
+        <button type="submit">Open</button>
+      </form>
+    </section>
+    <section id="errorPanel" class="error" hidden></section>
+    <section id="summary" class="summary-grid"></section>
+    <section>
+      <div class="section-heading">
+        <h2>Monthly</h2>
+        <span id="periodLabel"></span>
+      </div>
+      <div id="months" class="months"></div>
+    </section>
+    <section>
+      <div class="section-heading"><h2>Projects</h2></div>
+      <div id="projects" class="cards"></div>
+    </section>
+    <section>
+      <div class="section-heading"><h2>Recent movements</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="amount">Amount</th></tr></thead>
+          <tbody id="movements"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+import sqlite3
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from configureToolWindow import configureToolWindow
+from createResponsiveToolbar import createResponsiveToolbar
+from filterTable import TableFilter
+from filterCategoryPopup import bindComboboxFocusOut
+from formatCountSummary import formatCountSummary
+from loadTableFileData import loadTableData
+from manageCategoryMappings import readCategoryMappings
+from parsePastedTable import parsePastedTable
+from showConceptRules import conceptWithoutReference, normalizeConcept
+from validateCategoryColor import validateCategoryColor
+from projectTickets.manageTableEditing import bindPopupReturn, nextEditableCell, revealTableCell
+
+
+from manageCategoryReferenceActions1 import CategoryReferenceViewActions1Mixin
+from manageCategoryReferenceActions2 import CategoryReferenceViewActions2Mixin
+from manageCategoryReferenceActions3 import CategoryReferenceViewActions3Mixin
+from manageCategoryReferenceActions4 import CategoryReferenceViewActions4Mixin
+from manageCategoryReferenceActions5 import CategoryReferenceViewActions5Mixin
+from manageCategoryReferenceActions6 import CategoryReferenceViewActions6Mixin
+
+class CategoryReferenceView(CategoryReferenceViewActions1Mixin, CategoryReferenceViewActions2Mixin, CategoryReferenceViewActions3Mixin, CategoryReferenceViewActions4Mixin, CategoryReferenceViewActions5Mixin, CategoryReferenceViewActions6Mixin):
+    pass

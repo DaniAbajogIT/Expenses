@@ -1,0 +1,6 @@
+
+from splitDatabase.manageSplitChildSources import LoadSplitSourcesMixinManagesplitchildsources
+from splitDatabase.manageSplitParentRows import LoadSplitSourcesMixinManagesplitparentrows
+
+class LoadSplitSourcesMixin(LoadSplitSourcesMixinManagesplitchildsources, LoadSplitSourcesMixinManagesplitparentrows):
+    pass

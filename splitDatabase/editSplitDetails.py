@@ -1,0 +1,6 @@
+
+from splitDatabase.editManualSplitRows import EditSplitDetailsMixinEditmanualsplitrows
+from splitDatabase.editSplitFactors import EditSplitDetailsMixinEditsplitfactors
+
+class EditSplitDetailsMixin(EditSplitDetailsMixinEditmanualsplitrows, EditSplitDetailsMixinEditsplitfactors):
+    pass

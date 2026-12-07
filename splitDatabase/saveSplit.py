@@ -1,0 +1,7 @@
+
+from splitDatabase.persistSplitRows import SaveSplitMixinPersistsplitrows
+from splitDatabase.finishSplitDatabase import SaveSplitMixinFinishsplitdatabase
+from splitDatabase.undoSplitRows import SaveSplitMixinUndosplitrows
+
+class SaveSplitMixin(SaveSplitMixinPersistsplitrows, SaveSplitMixinFinishsplitdatabase, SaveSplitMixinUndosplitrows):
+    pass
