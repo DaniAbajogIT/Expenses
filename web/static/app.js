@@ -14,7 +14,6 @@ const tableViews = {
   concepts: { title: "Categories", table: "concepts", order: "name" },
   budgets: { title: "Budgets", table: "category_budgets", order: "budgetPeriodId, category" },
   projects: { title: "Projects", table: "projects", order: "sortOrder, id" },
-  materials: { title: "Materials", table: "project_materials", order: "projectId, sortOrder, id" },
   tickets: { title: "Tickets", table: "tickets", order: "id DESC" },
   items: { title: "Ticket items", table: "movement_items", order: "ticketId, id" },
   products: { title: "Products", table: "products", order: "lower(concept), unitPriceCents, id" },
@@ -210,6 +209,7 @@ async function loadDatabaseFile(file) {
   byId("application").hidden = false;
   byId("saveButton").disabled = false;
   populateDatabaseTables();
+  populateProjectTabs();
   renderActiveView();
 }
 
@@ -250,8 +250,10 @@ function renderTableView() {
   const config = tableViews[activeTable];
   byId("tableTitle").textContent = config.title;
   tableColumns = columnsFor(config.table);
+  const filter = config.where
+    ? ` WHERE ${config.where}` : "";
   const data = filteredRows(
-    rows(sqlDatabase, `SELECT * FROM ${quoteIdentifier(config.table)} ORDER BY ${config.order}`),
+    rows(sqlDatabase, `SELECT * FROM ${quoteIdentifier(config.table)}${filter} ORDER BY ${config.order}`),
     byId("tableSearch").value.trim());
   byId("tableSummary").textContent = `${data.length} rows`;
   renderDataTable(byId("dataTable"), data, tableColumns, row => {
@@ -284,10 +286,34 @@ function populateDatabaseTables() {
   ).join("");
 }
 
+function populateProjectTabs() {
+  for (const button of byId("tabs").querySelectorAll("[data-project-tab]")) {
+    button.remove();
+  }
+  const projects = rows(
+    sqlDatabase, "SELECT id, name FROM projects ORDER BY sortOrder, id");
+  const insertBefore = byId("tabs").querySelector('[data-view="tickets"]');
+  for (const project of projects) {
+    const view = `project_${project.id}`;
+    tableViews[view] = {
+      title: `Materials · ${project.name}`,
+      table: "project_materials",
+      where: `projectId = ${Number(project.id)}`,
+      order: "sortOrder, id",
+      defaults: { projectId: project.id },
+    };
+    const button = document.createElement("button");
+    button.dataset.view = view;
+    button.dataset.projectTab = "true";
+    button.textContent = project.name;
+    byId("tabs").insertBefore(button, insertBefore);
+  }
+}
+
 function openRowDialog() {
   byId("rowDialogTitle").textContent =
     editedRow.values ? "Edit row" : "Add row";
-  const values = editedRow.values || {};
+  const values = editedRow.values || editedRow.defaults || {};
   const fields = byId("rowFields");
   fields.innerHTML = tableColumns.map(column => {
     const autoId = column.pk && column.type.toUpperCase() === "INTEGER" && !values[column.name];
@@ -502,7 +528,12 @@ byId("databaseInput").addEventListener("change", event => {
 });
 byId("tableSearch").addEventListener("input", renderTableView);
 byId("addRowButton").addEventListener("click", () => {
-  editedRow = { table: tableViews[activeTable].table, values: null };
+  const config = tableViews[activeTable];
+  editedRow = {
+    table: config.table,
+    values: null,
+    defaults: config.defaults || {},
+  };
   tableColumns = columnsFor(editedRow.table);
   openRowDialog();
 });
