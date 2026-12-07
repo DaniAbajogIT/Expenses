@@ -35,12 +35,12 @@ class TestEnvironment(unittest.TestCase):
             python = environment / "Scripts" / "python.exe"
             python.parent.mkdir(parents=True)
             python.touch()
-            source = Path(folder) / "source" / "useEnvironment.py"
+            source = Path(folder) / "code" / "runtime" / "useEnvironment.py"
             with (patch("useEnvironment.__file__", str(source)), patch("useEnvironment.sys.platform", "win32"),
                   patch("useEnvironment.sys.executable", str(python)), patch.dict("os.environ", {"LOCALAPPDATA": folder}),
                   patch("useEnvironment.subprocess.run") as run, patch("useEnvironment.subprocess.call") as execute):
                 useEnvironment()
-            run.assert_called_once_with([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(source.parent / "requirements.txt")], check=True)
+            run.assert_called_once_with([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(Path(folder).resolve() / "config" / "requirements.txt")], check=True)
             execute.assert_not_called()
 
     def testStopWhenDependencyInstallationFails(self):

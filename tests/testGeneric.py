@@ -10410,6 +10410,19 @@ class TestImportWindows(unittest.TestCase):
         self.assertEqual(error.call_args.args[0], "Table not updated")
         self.assertEqual(len(getMovements(self.connection)), 1)
 
+    def testImportRefreshOpensDuplicatesWhenFound(self):
+        saveMovement(
+            self.connection, "2026-12-03", "Gasto",
+            "Repeated purchase", "10")
+        saveMovement(
+            self.connection, "2026-12-03", "Gasto",
+            "Repeated purchase", "10")
+        app = Application(self.root, self.connection)
+        with patch.object(app, "openDuplicates") as openDuplicates:
+            app.refreshAfterImport()
+            self.root.update()
+        openDuplicates.assert_called_once()
+
     def testImportPreviewFitsLongValues(self):
         view = GenericView(self.root, lambda: self.connection, lambda: None)
         description = "A long description " * 20

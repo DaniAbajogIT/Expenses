@@ -2301,6 +2301,15 @@ class TestTableEditing(unittest.TestCase):
         self.assertEqual(
             reopened.tableTabColor(
                 str(reopened.productsFrame)), "#123456")
+        styleName = reopened.productsView.table.cget("style")
+        style = ttk.Style(reopened.window)
+        self.assertEqual(
+            style.lookup(styleName, "fieldbackground"), "#123456")
+        self.assertEqual(
+            reopened.monthlyTabs.tab(
+                reopened.catalogCharts["Products"], "image"),
+            reopened.tabs.tab(
+                reopened.productsFrame, "image"))
 
     def testProjectTabsDragSynchronizesBothRowsAndPersists(self):
         from Expenses import Application

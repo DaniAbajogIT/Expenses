@@ -11,6 +11,9 @@ webPath = Path(__file__).resolve().parent
 sourcePath = webPath.parent
 if str(sourcePath) not in sys.path:
     sys.path.insert(0, str(sourcePath))
+runtimePath = sourcePath / "code" / "runtime"
+if str(runtimePath) not in sys.path:
+    sys.path.insert(0, str(runtimePath))
 
 from sourceBootstrap import prepareSourcePaths
 

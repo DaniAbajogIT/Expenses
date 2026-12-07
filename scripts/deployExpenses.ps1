@@ -3,7 +3,7 @@ param(
 )
 
 $errorActionPreference = "Stop"
-$expensesPath = Split-Path -Parent $MyInvocation.MyCommand.Path
+$expensesPath = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $git = "C:\Program Files\Git\cmd\git.exe"
 $python = Join-Path $env:LOCALAPPDATA "Expenses\venv\Scripts\python.exe"
 $pagesUrl = "https://daniabajogit.github.io/Expenses"
@@ -29,8 +29,7 @@ if (-not (Test-Path -LiteralPath $python)) {
 Push-Location $expensesPath
 try {
     $applicationPaths = @(
-        (Join-Path $expensesPath "bin\Expenses.exe"),
-        (Join-Path $expensesPath "Expenses.exe"))
+        (Join-Path $expensesPath "bin\Expenses.exe"))
     $running = Get-CimInstance Win32_Process |
         Where-Object {
             $_.ExecutablePath -in $applicationPaths
@@ -47,14 +46,14 @@ try {
     }
 
     Write-Host "Building optimized Windows executable..."
-    & (Join-Path $expensesPath "buildWindows.ps1")
+    & (Join-Path $expensesPath "scripts\buildWindows.ps1")
     if (-not $?) {
         throw "The Windows executable build failed."
     }
 
     Write-Host "Building the browser/mobile package..."
     InvokeCheckedCommand $python @(
-        (Join-Path $expensesPath "buildWeb.py"))
+        (Join-Path $expensesPath "scripts\buildWeb.py"))
 
     Write-Host "Running the focused web regression..."
     InvokeCheckedCommand $python @(
@@ -119,7 +118,7 @@ try {
     Write-Host "Commit: $releasedCommit"
     Write-Host "Windows: $($executable.FullName)"
     Write-Host "Web: $pagesUrl/"
-    Write-Host "Web package: $(Join-Path $expensesPath 'bin\ExpensesWeb.zip')"
+    Write-Host "Web package: $(Join-Path $expensesPath 'web\webdist\expensesweb.zip')"
 } finally {
     Pop-Location
 }

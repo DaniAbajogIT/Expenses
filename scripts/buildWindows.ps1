@@ -1,5 +1,5 @@
 $errorActionPreference = "Stop"
-$expensesPath = Split-Path -Parent $MyInvocation.MyCommand.Path
+$expensesPath = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $python = Join-Path $env:LOCALAPPDATA "Expenses\venv\Scripts\python.exe"
 
 if (-not (Test-Path -LiteralPath $python)) {
@@ -8,7 +8,7 @@ if (-not (Test-Path -LiteralPath $python)) {
 New-Item -ItemType Directory -Path (Join-Path $expensesPath "bin") -Force | Out-Null
 & $python -m pip install `
     --quiet --disable-pip-version-check `
-    -r (Join-Path $expensesPath "requirements.txt")
+    -r (Join-Path $expensesPath "config\requirements.txt")
 
 Push-Location $expensesPath
 try {
@@ -16,7 +16,7 @@ try {
         --noconfirm --clean `
         --distpath (Join-Path $expensesPath "bin") `
         --workpath (Join-Path $expensesPath "build") `
-        Expenses.spec
+        (Join-Path $expensesPath "scripts\Expenses.spec")
 } finally {
     Pop-Location
 }

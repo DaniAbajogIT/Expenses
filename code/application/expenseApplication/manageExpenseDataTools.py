@@ -96,14 +96,20 @@ class ManageExpenseToolsMixinManageexpensedatatools:
         application = self.activeApplication()
         SheetView(
             application.window, lambda: application.connection,
-            application.refresh, application.activeDateDescending)
+            application.refreshAfterImport,
+            application.activeDateDescending)
 
     def openGeneric(self):
         application = self.activeApplication()
         GenericView(
             application.window, lambda: application.connection,
-            application.refresh,
+            application.refreshAfterImport,
             dateDescending=application.activeDateDescending)
+
+    def refreshAfterImport(self):
+        self.refresh()
+        if findDuplicateGroups(self.reportedMovements):
+            self.window.after_idle(self.openDuplicates)
 
     def activeApplication(self):
         workspace = self.tabWorkspace

@@ -1,6 +1,6 @@
 import re
 import sqlite3
-from tkinter import colorchooser, messagebox
+from tkinter import colorchooser, messagebox, ttk
 
 
 class ManageApplicationTabMenusMixin:
@@ -16,11 +16,23 @@ class ManageApplicationTabMenusMixin:
             str(self.suppliersFrame): "suppliers",
         }
         if tab in fixed: return fixed[tab]
+        chartKeys = {
+            str(chart): key
+            for key, chart in getattr(
+                self, "catalogCharts", {}).items()}
+        if str(tab) == str(self.projectChart):
+            return "projects"
+        if str(tab) in chartKeys:
+            return chartKeys[str(tab)].casefold()
         return next((
             f"project_{identifier}"
             for identifier, (frame, _) in getattr(
                 self, "projectMaterialTabs", {}).items()
-            if str(frame) == tab), tab)
+            if str(frame) == tab), next((
+                f"project_{identifier}"
+                for identifier, (chart, _) in getattr(
+                    self, "projectChartTabs", {}).items()
+                if str(chart) == tab), tab))
 
     def tableTabColor(self, tab):
         row = self.connection.execute(
@@ -41,15 +53,44 @@ class ManageApplicationTabMenusMixin:
         }.get(self.tableTabKey(tab), "#A267AC")
 
     def applyTableTabColor(self, tab):
-        if str(tab) not in self.tabs.tabs(): return
         if not hasattr(self, "tableTabMarkers"):
             self.tableTabMarkers = {}
         from initializeExpenseInterface import createTabMarker
+        key = self.tableTabKey(str(tab))
+        color = self.tableTabColor(str(tab))
         marker = createTabMarker(
-            self.tabs, self.tableTabColor(str(tab)))
-        self.tableTabMarkers[str(tab)] = marker
-        self.tabs.tab(
-            tab, image=marker, compound="left")
+            self.tabs, color)
+        paired = self.pairedTableTabs(str(tab))
+        for notebook, notebookTab in paired:
+            if str(notebookTab) not in notebook.tabs(): continue
+            self.tableTabMarkers[str(notebookTab)] = marker
+            notebook.tab(
+                notebookTab, image=marker, compound="left")
+        self.applyTableBackground(key, color)
+
+    def pairedTableTabs(self, tab):
+        key = self.tableTabKey(tab)
+        paired = []
+        for lower in self.tabs.tabs():
+            if self.tableTabKey(str(lower)) == key:
+                paired.append((self.tabs, lower))
+        for upper in self.monthlyTabs.tabs():
+            if self.tableTabKey(str(upper)) == key:
+                paired.append((self.monthlyTabs, upper))
+        return paired
+
+    def applyTableBackground(self, key, color):
+        style = ttk.Style(self.window)
+        styleName = f"Expenses{re.sub('[^0-9A-Za-z]', '', key)}.Treeview"
+        style.configure(
+            styleName, fieldbackground=color, background=color)
+        for tab in self.tabs.tabs():
+            if self.tableTabKey(str(tab)) != key: continue
+            frame = self.tabs.nametowidget(tab)
+            for widget in frame.winfo_children():
+                for child in (widget, *widget.winfo_children()):
+                    if isinstance(child, ttk.Treeview):
+                        child.configure(style=styleName)
 
     def applyTableTabColors(self):
         for tab in self.tabs.tabs():
@@ -151,6 +192,10 @@ class ManageApplicationTabMenusMixin:
         if tab == str(self.projectChart):
             menu = tk.Menu(self.monthlyTabs, tearoff=False)
             menu.add_command(
+                label="Edit color...",
+                command=lambda: self.editTableTabColor(tab))
+            menu.add_separator()
+            menu.add_command(
                 label="Change name...",
                 command=self.changeProjectsTabName)
             menu.post(event.x_root, event.y_root)
@@ -162,6 +207,10 @@ class ManageApplicationTabMenusMixin:
             if str(chart) == tab), None)
         if projectId is None: return
         menu = tk.Menu(self.monthlyTabs, tearoff=False)
+        menu.add_command(
+            label="Edit color...",
+            command=lambda: self.editTableTabColor(tab))
+        menu.add_separator()
         menu.add_command(
             label="Change name...",
             command=lambda: self.changeProjectTabName(projectId))

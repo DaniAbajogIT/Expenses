@@ -4,8 +4,7 @@ desktop.ini
 .venv/
 build/
 dist/
-distWeb/
-/bin/ExpensesWeb/
+/web/webdist/expensesweb/
 *.exe
 *.sqlite3
 *.sqlite

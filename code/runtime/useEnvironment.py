@@ -23,6 +23,7 @@ def useEnvironment():
         print("Starting with the Expenses Python environment...", flush=True)
         raise SystemExit(subprocess.call([str(python), *sys.argv]))
 
-    requirements = Path(__file__).parent / "requirements.txt"
+    projectPath = Path(__file__).resolve().parents[2]
+    requirements = projectPath / "config" / "requirements.txt"
     print("Checking Expenses dependencies...", flush=True)
     subprocess.run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(requirements)], check=True)

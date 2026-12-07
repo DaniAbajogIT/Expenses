@@ -3,8 +3,8 @@ import zipfile
 from pathlib import Path
 
 
-sourcePath = Path(__file__).resolve().parent
-releasePath = sourcePath / "bin" / "ExpensesWeb"
+sourcePath = Path(__file__).resolve().parents[1]
+releasePath = sourcePath / "web" / "webdist" / "expensesweb"
 
 
 def copyWebRelease():
@@ -16,20 +16,19 @@ def copyWebRelease():
             sourcePath / folder, releasePath / folder,
             ignore=shutil.ignore_patterns(
                 "__pycache__", "*.pyc", "desktop.ini"))
-    shutil.copy2(sourcePath / "sourceBootstrap.py", releasePath)
     shutil.copy2(
-        sourcePath / "requirements.txt",
+        sourcePath / "config" / "requirements.txt",
         releasePath / "requirements.txt")
     shutil.copytree(
         sourcePath / "web", releasePath / "web",
         ignore=shutil.ignore_patterns(
-            "__pycache__", "*.pyc", "desktop.ini"))
+            "__pycache__", "*.pyc", "desktop.ini", "webdist"))
     return releasePath
 
 
 def main():
     release = copyWebRelease()
-    archive = release.parent / "ExpensesWeb.zip"
+    archive = release.parent / "expensesweb.zip"
     with zipfile.ZipFile(
             archive, "w", compression=zipfile.ZIP_DEFLATED) as package:
         for file in release.rglob("*"):

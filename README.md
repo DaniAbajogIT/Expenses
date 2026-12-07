@@ -26,7 +26,7 @@ Or, from the `Expenses` folder:
 py .\Expenses.py
 ```
 
-On Windows the application creates `%LOCALAPPDATA%\Expenses\venv-py<version>` using the selected Python, checks `requirements.txt` and installs missing or incompatible dependencies there. The check runs on each launch, so changes to the requirements are applied too. The first installation and dependency changes need internet access. Installation errors are displayed in the terminal; retry after fixing the error. If the environment has no Python executable, repair or remove that specific environment before retrying.
+On Windows the application creates `%LOCALAPPDATA%\Expenses\venv-py<version>` using the selected Python, checks `config\requirements.txt` and installs missing or incompatible dependencies there. The check runs on each launch, so changes to the requirements are applied too. The first installation and dependency changes need internet access. Installation errors are displayed in the terminal; retry after fixing the error. If the environment has no Python executable, repair or remove that specific environment before retrying.
 
 Virtual environments are specific to their original machine and location. Do not copy `.venv` or select a copied interpreter in VS Code. Select a working Python installed on the destination computer, or run the command above with its Python launcher. The AppData environment is local to each computer and is not stored in the shared project folder. On other operating systems, install the requirements in the selected Python environment manually.
 
@@ -36,12 +36,12 @@ The generated application does not require Python on the destination computer:
 
 ```powershell
 py -m venv "$env:LOCALAPPDATA\Expenses\venv"
-& "$env:LOCALAPPDATA\Expenses\venv\Scripts\python.exe" -m pip install -r .\Expenses\requirements.txt
+& "$env:LOCALAPPDATA\Expenses\venv\Scripts\python.exe" -m pip install -r .\Expenses\config\requirements.txt
 & "$env:LOCALAPPDATA\Expenses\venv\Scripts\python.exe" -m pip install pyinstaller
-PowerShell -ExecutionPolicy Bypass -File .\Expenses\buildWindows.ps1
+PowerShell -ExecutionPolicy Bypass -File .\Expenses\scripts\buildWindows.ps1
 ```
 
-The executable is created as `Expenses\bin\Expenses.exe`. Temporary build files remain inside the `Expenses` folder only while PyInstaller is running and are removed afterwards. Copy the single executable to another 64-bit Windows computer and run it. The first launch can be slower because the bundled files are extracted to a temporary directory.
+The executable is created at `Expenses\bin\Expenses.exe`. Temporary build files remain inside the `Expenses` folder only while PyInstaller is running and are removed afterwards. Copy the single executable to another 64-bit Windows computer and run it. The first launch can be slower because the bundled files are extracted to a temporary directory.
 
 The Windows build uses Python bytecode optimization level 2 and stripped executable metadata while keeping the existing Tkinter application and SQLite format unchanged.
 
@@ -50,10 +50,10 @@ The Windows build uses Python bytecode optimization level 2 and stripped executa
 The `web` directory is a separate read-only route that reuses the Expenses SQLite schema and pure calculation modules without replacing `Expenses.exe` or the Tkinter interface:
 
 ```powershell
-PowerShell -ExecutionPolicy Bypass -File .\Expenses\buildWeb.ps1
+PowerShell -ExecutionPolicy Bypass -File .\Expenses\scripts\buildWeb.ps1
 ```
 
-This creates `Expenses\bin\ExpensesWeb.zip`. Unpack it on a computer with Python and the desktop requirements, then start:
+This creates `Expenses\web\webdist\expensesweb.zip`. Unpack it on a computer with Python and the desktop requirements, then start:
 
 ```powershell
 py .\web\serveWeb.py --database "C:\path\to\expenses.sqlite3"
@@ -61,7 +61,7 @@ py .\web\serveWeb.py --database "C:\path\to\expenses.sqlite3"
 
 Open the printed local URL in a browser and enter the printed private access token. The page is responsive and can be installed as a PWA when the browser supports it. It currently shows summary totals, accounting months, projects and recent movements; it does not modify the database. The server binds to `127.0.0.1` by default. For controlled access from a phone on the same trusted network, add `--host 0.0.0.0`; keep the token private and do not expose this server directly to the internet.
 
-Windows remains available through the top-level `Expenses.py` launcher and `bin\Expenses.exe`. The web package has independent startup, static UI and release files, so Windows and browser/mobile development can proceed separately while sharing domain modules and the same database format.
+Windows remains available through the top-level `Expenses.py` launcher and `bin\Expenses.exe`. The web package has independent startup, static UI and release files under `web`; its generated distribution is `web\webdist`. Windows and browser/mobile development can proceed separately while sharing domain modules and the same database format.
 
 The static `web/static` route is also deployed as a full mobile PWA. On that route, choose **Open database** and select an Expenses `.sqlite3` file. It includes dashboard, monthly summaries, Movements, Categories, Budgets, Projects, Materials, Tickets, Items, Products, Suppliers, every database table and a SQL/CSV utility. Rows can be searched, added, edited or deleted. Linked material budgets and project totals are recalculated automatically. **Save database** writes back through the browser when supported or downloads the modified copy on other devices. SQLite runs through WebAssembly; the database stays on the device and is not uploaded to GitHub or a backend. This is suitable for a public PWA shell because financial data remains private.
 
@@ -72,10 +72,10 @@ Window placement, the last database and optional Google authorization files rema
 When ready to publish a complete update, close `bin\Expenses.exe` and run:
 
 ```powershell
-PowerShell -ExecutionPolicy Bypass -File .\Expenses\deployExpenses.ps1
+PowerShell -ExecutionPolicy Bypass -File .\Expenses\scripts\deployExpenses.ps1
 ```
 
-The deployment routine builds the optimized Windows executable, refreshes the browser/mobile package, runs the focused web regression, rejects tracked databases or credentials, commits all source changes, pushes `master`, and waits until the GitHub Pages release marker matches the deployed commit. It also prints the final executable, web package and PWA URL. GitHub's public Pages shell is code only; financial databases remain local and are selected inside the browser.
+The deployment routine builds the optimized Windows executable in `bin`, refreshes the browser/mobile package in `web\webdist`, runs the focused web regression, rejects tracked databases or credentials, commits all source changes, pushes `master`, and waits until the GitHub Pages release marker matches the deployed commit. It also prints the final executable, web package and PWA URL. GitHub's public Pages shell is code only; financial databases remain local and are selected inside the browser.
 
 ## View settings
 
@@ -87,7 +87,20 @@ Executables are platform-specific. This build is for Windows; macOS and Linux re
 
 ## Source structure
 
-`Expenses.py` is the public application launcher and façade. Domain modules are grouped under `code` by application, banking, budgets, categories, charts, database, importing, movements, products, projects, splitting, tickets and UI. The `expenseApplication`, `projectTickets` and `splitDatabase` packages remain inside their corresponding domains. Shared calculations, data access, formatting, parsing and validation are under `lib`; the web server and static app remain under `web`, and tests are under `tests`. Build outputs are kept in `bin`. Keep new actions in verb-first modules and preserve the façade methods used by Tk callbacks and tests.
+The root is kept to the `Expenses.py` launcher, README and `.gitignore`. Application modules are grouped under `code` by domain; shared calculations, data access, formatting, parsing and validation are under `lib`. Build and deployment commands live in `scripts`, dependencies in `config`, and tests in `tests`. The web server and static app stay in `web`, with its generated package in lowercase `web\webdist`; the Windows executable is `bin\Expenses.exe`.
+
+```text
+Expenses/
+  code/  config/  lib/  scripts/  tests/
+  web/
+    static/
+    webdist/
+  bin/
+    Expenses.exe
+  Expenses.py  README.md
+```
+
+Keep new actions in verb-first modules and preserve the façade methods used by Tk callbacks and tests.
 
 `code/projects/projectTickets/manageTableEditing.py` shares the cell-editor lifecycle and permanent draft-row handling for Projects, Materials, Products, Suppliers and Tickets. Invalid edits keep their editor open; Escape cancels the edit, and completed/cancelled editors are destroyed. Background refreshes do not discard an active edit, and filtered-out rows remain available after inline saves and deletions.
 

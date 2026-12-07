@@ -1,5 +1,8 @@
 import sys
+from pathlib import Path
 
+runtimePath = Path(__file__).resolve().parent / "code" / "runtime"
+if str(runtimePath) not in sys.path: sys.path.insert(0, str(runtimePath))
 from sourceBootstrap import prepareSourcePaths
 
 prepareSourcePaths()
