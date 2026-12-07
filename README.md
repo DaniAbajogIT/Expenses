@@ -26,7 +26,7 @@ Or, from the `Expenses` folder:
 py .\Expenses.py
 ```
 
-On Windows the application creates `%LOCALAPPDATA%\Expenses\venv-py<version>` using the selected Python, checks `config\requirements.txt` and installs missing or incompatible dependencies there. The check runs on each launch, so changes to the requirements are applied too. The first installation and dependency changes need internet access. Installation errors are displayed in the terminal; retry after fixing the error. If the environment has no Python executable, repair or remove that specific environment before retrying.
+On Windows the application creates `%LOCALAPPDATA%\Expenses\venv-py<version>` using the selected Python and installs the dependencies from `config\requirements.txt` there. Later launches compare the requirements fingerprint and skip pip when the last installation succeeded and the file is unchanged. Changed requirements trigger installation again; a failed installation is retried next time. The first installation and dependency changes need internet access. Installation errors are displayed in the terminal; retry after fixing the error. If the environment has no Python executable, repair or remove that specific environment before retrying. To force a dependency check after manually changing the environment, delete only its `requirements.sha256` file.
 
 Virtual environments are specific to their original machine and location. Do not copy `.venv` or select a copied interpreter in VS Code. Select a working Python installed on the destination computer, or run the command above with its Python launcher. The AppData environment is local to each computer and is not stored in the shared project folder. On other operating systems, install the requirements in the selected Python environment manually.
 
@@ -86,6 +86,8 @@ Projects, materials, tickets, products and items use the current schema. Obsolet
 Executables are platform-specific. This build is for Windows; macOS and Linux require building on their respective operating systems, although the same Python source supports their standard configuration directories.
 
 ## Source structure
+
+Source startup indexes local modules once to avoid repeatedly searching every Google Drive folder. Excel support loads only when an Excel file is opened. Initial rendering runs after view settings are restored; subsequent refreshes reuse bounded caches for pure concept-text transformations and configure shared row colors once per pass. Database results are still refreshed from the active connection.
 
 The root is kept to the `Expenses.py` launcher, README and `.gitignore`. Application modules are grouped under `code` by domain; shared calculations, data access, formatting, parsing and validation are under `lib`. Build and deployment commands live in `scripts`, dependencies in `config`, and tests in `tests`. The web server and static app stay in `web`, with its generated package in lowercase `web\webdist`; the Windows executable is `bin\Expenses.exe`.
 
