@@ -174,7 +174,9 @@ def renderRefreshTables(application, state):
     accepted = state["acceptedDuplicates"]
     if not application.movementScopeActive:
         renderMovementTableAction(application, accepted)
-    groups = findDuplicateGroups(application.reportedMovements)
+    groups = findDuplicateGroups(
+        application.allMovements if getattr(application, "duplicatesAllDates", False)
+        else application.reportedMovements)
     showDuplicateGroups(
         application.duplicatesTable, groups, accepted,
         application.showAccepted.get(), application.categories,

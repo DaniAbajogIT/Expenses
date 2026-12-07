@@ -108,8 +108,11 @@ class ManageExpenseToolsMixinManageexpensedatatools:
 
     def refreshAfterImport(self):
         self.refresh()
-        if findDuplicateGroups(self.reportedMovements):
-            self.window.after_idle(self.openDuplicates)
+        accepted = getAcceptedDuplicates(self.connection)
+        groups = findDuplicateGroups(self.allMovements)
+        if any(movement[0] not in accepted for group in groups
+               for movement in sorted(group, key=lambda row: row[0])[1:]):
+            self.openDuplicates(allDates=True)
 
     def activeApplication(self):
         workspace = self.tabWorkspace

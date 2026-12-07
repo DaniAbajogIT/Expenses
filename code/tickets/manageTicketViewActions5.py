@@ -61,8 +61,6 @@ class TicketsViewActions5Mixin:
                     self.projectName(item.projectId),
                     self.materialName(item.materialId, item.projectId)),
                 tags=("ticketRow",))
-        self.table.tag_configure(
-            "ticketRow", background="#edf4fa")
         if self.ticketAllMovements:
             populated = {item.ticketId for item in self.items}
             for ticketId in self.scopeTicketIds:

@@ -2311,6 +2311,52 @@ class TestTableEditing(unittest.TestCase):
             reopened.tabs.tab(
                 reopened.productsFrame, "image"))
 
+    def testFixedTableColorsSurviveRefreshLikeProjectMaterials(self):
+        from Expenses import Application
+        saveProject(self.connection, "Garden")
+        saveSupplier(self.connection, "Shop")
+        saveSupplier(self.connection, "Depot")
+        saveProduct(self.connection, "Tile", "units", "2", "Shop")
+        saveProduct(self.connection, "Brick", "units", "3", "Depot")
+        ticketId = ensureTicket(self.connection, None)
+        saveTicketItems(self.connection, ticketId, [
+            Item("Tile", unitPriceCents=200, supplier="Shop"),
+            Item("Brick", unitPriceCents=300, supplier="Depot")])
+        app = Application(self.root, self.connection)
+        app.openProjectMaterial(self.projectId)
+        for frame, view, chart in (
+                (app.projectsFrame, app.projectBudgets, app.projectChart),
+                (app.ticketsFrame, app.ticketsView, app.catalogCharts["Tickets"]),
+                (app.productsFrame, app.productsView, app.catalogCharts["Products"]),
+                (app.suppliersFrame, app.suppliersView, app.catalogCharts["Suppliers"])):
+            with self.subTest(tab=app.tableTabKey(str(frame))):
+                view.refresh()
+                with patch.object(app.monthlyTabs, "index", return_value=app.monthlyTabs.index(chart)), patch("Expenses.tk.Menu") as createMenu:
+                    self.assertEqual(app.openChartTabMenu(SimpleNamespace(x=0, y=0, x_root=0, y_root=0)), "break")
+                    editColor = createMenu.return_value.add_command.call_args_list[0].kwargs
+                    self.assertEqual(editColor["label"], "Edit color...")
+                    with patch("Expenses.colorchooser.askcolor", return_value=((18, 52, 86), "#123456")):
+                        editColor["command"]()
+                for refresh in (False, True):
+                    if refresh: view.refresh()
+                    rows = [item for item in view.table.get_children() if item != "__new"]
+                    self.assertGreaterEqual(len(rows), 2)
+                    for item in rows:
+                        backgrounds = [
+                            str(view.table.tag_configure(tag, "background"))
+                            for tag in view.table.item(item, "tags")
+                            if not tag.startswith("__stripe")]
+                        self.assertTrue(all(color in ("", "#123456") for color in backgrounds))
+                    stripes = [
+                        str(view.table.tag_configure(tag, "background"))
+                        for tag in view.table.item(rows[1], "tags")
+                        if tag.startswith("__stripe")]
+                    self.assertEqual(stripes, ["#113151"])
+                    self.assertEqual(str(view.table.tag_configure("__new_row", "background")), "#eef6ee")
+                    self.assertEqual(
+                        app.tabs.tab(frame, "image"),
+                        app.monthlyTabs.tab(chart, "image"))
+
     def testProjectTabsDragSynchronizesBothRowsAndPersists(self):
         from Expenses import Application
         from projectTickets.reorderProjectTabs import projectTabIds

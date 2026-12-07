@@ -72,7 +72,7 @@ class ProjectGroupingMixin:
 
     def addCompactControl(self):
         self.compactOption = ttk.Checkbutton(
-            self.chartControls, text="Compact X", variable=self.compactX)
+            self.chartControls, text="CompactX", variable=self.compactX)
         self.compactOption.pack(side="left", padx=(4, 0))
 
     def bindGroupSmall(self, groupSmall=None, groupPercentage=None):

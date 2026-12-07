@@ -117,8 +117,6 @@ class ProductsView(EditProductRowsMixin, DeleteProductRowsMixin, ManageProductCh
                     formatAmount(product.unitPriceCents),
                     product.supplier),
                 tags=("productRow",))
-        self.table.tag_configure(
-            "productRow", background="#f7f0fa")
         self.ensureDraftRow()
         self.loadEditedRows()
         self.summary.set(f" | Products: {len(products)}  | New row")

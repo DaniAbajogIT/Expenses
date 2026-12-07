@@ -80,6 +80,7 @@ class ManageApplicationTabMenusMixin:
         return paired
 
     def applyTableBackground(self, key, color):
+        from filterTable import stripeRows
         style = ttk.Style(self.window)
         styleName = f"Expenses{re.sub('[^0-9A-Za-z]', '', key)}.Treeview"
         style.configure(
@@ -91,6 +92,7 @@ class ManageApplicationTabMenusMixin:
                 for child in (widget, *widget.winfo_children()):
                     if isinstance(child, ttk.Treeview):
                         child.configure(style=styleName)
+                        stripeRows(child)
 
     def applyTableTabColors(self):
         for tab in self.tabs.tabs():
@@ -205,11 +207,15 @@ class ManageApplicationTabMenusMixin:
             for identifier, (chart, _) in
             getattr(self, "projectChartTabs", {}).items()
             if str(chart) == tab), None)
-        if projectId is None: return
+        if projectId is None and tab not in {
+                str(chart) for chart in self.catalogCharts.values()}: return
         menu = tk.Menu(self.monthlyTabs, tearoff=False)
         menu.add_command(
             label="Edit color...",
             command=lambda: self.editTableTabColor(tab))
+        if projectId is None:
+            menu.post(event.x_root, event.y_root)
+            return "break"
         menu.add_separator()
         menu.add_command(
             label="Change name...",

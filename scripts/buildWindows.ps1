@@ -9,6 +9,7 @@ New-Item -ItemType Directory -Path (Join-Path $expensesPath "bin") -Force | Out-
 & $python -m pip install `
     --quiet --disable-pip-version-check `
     -r (Join-Path $expensesPath "config\requirements.txt")
+if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
 
 Push-Location $expensesPath
 try {
@@ -17,6 +18,7 @@ try {
         --distpath (Join-Path $expensesPath "bin") `
         --workpath (Join-Path $expensesPath "build") `
         (Join-Path $expensesPath "scripts\Expenses.spec")
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE." }
 } finally {
     Pop-Location
 }

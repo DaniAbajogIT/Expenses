@@ -92,7 +92,7 @@ def createChartControls(view, parent, stacked=None, stackedCommand=None,
         view.fixedOrderOption.pack(side="left", padx=(4, 0))
     if groupSmall is not None:
         view.groupSmallOption = ttk.Checkbutton(
-            controls, text="Group small <", variable=groupSmall, command=groupCommand)
+            controls, text="SmallGroups <", variable=groupSmall, command=groupCommand)
         view.groupSmallOption.pack(side="left", padx=(4, 0))
         view.percentageEntry = ttk.Entry(controls, textvariable=percentageText, width=4)
         view.percentageEntry.pack(side="left")

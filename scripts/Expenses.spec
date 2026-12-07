@@ -3,14 +3,15 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules
 
 
-sourceRoots = [Path("code"), Path("lib")]
+projectPath = Path(SPECPATH).resolve().parent
+sourceRoots = [projectPath / "code", projectPath / "lib"]
 sourceFiles = [
     path
     for root in sourceRoots
     for path in root.rglob("*.py")
     if path.name not in ("Expenses.py", "__init__.py")
 ]
-sourcePaths = [Path("."), *sourceRoots]
+sourcePaths = [projectPath, *sourceRoots]
 sourcePaths += [path.parent for path in sourceFiles]
 sourcePaths = list(dict.fromkeys(str(path) for path in sourcePaths))
 
@@ -27,10 +28,12 @@ for package in ("expenseApplication", "projectTickets", "splitDatabase"):
 hiddenImports = list(dict.fromkeys(hiddenImports))
 
 analysis = Analysis(
-    ["Expenses.py"],
+    [str(projectPath / "Expenses.py")],
     pathex=sourcePaths,
     binaries=[],
-    datas=[("lib/data/categoryReference.tsv", "lib/data")],
+    datas=[(
+        str(projectPath / "lib" / "data" / "categoryReference.tsv"),
+        "lib/data")],
     hiddenimports=hiddenImports,
     hookspath=[],
     runtime_hooks=[],

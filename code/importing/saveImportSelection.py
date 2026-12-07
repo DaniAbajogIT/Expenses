@@ -68,8 +68,9 @@ class ImportViewSaveimportselection:
             if self.loadedSource != self.getSource() or self.table.selection() != selection:
                 raise ValueError("The table or selection changed. Start the import again.")
             count = importMovements(connection, rows, zeroTypes)
-            self.onImport()
             messagebox.showinfo("Import complete", f"Imported {count} movements. Empty amounts skipped: {skipped}.", parent=self.window)
             self.window.destroy()
         except (ValueError, sqlite3.Error) as error:
             messagebox.showerror("Import failed", str(error), parent=self.window)
+            return
+        self.onImport()

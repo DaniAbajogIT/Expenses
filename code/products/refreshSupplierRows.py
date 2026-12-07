@@ -20,8 +20,6 @@ class SuppliersViewRefreshsupplierrows:
                     name, products, tickets, items,
                     formatAmount(spent)),
                 tags=("supplierRow",))
-        self.table.tag_configure(
-            "supplierRow", background="#edf7f5")
         self.ensureDraftRow()
         self.loadEditedRows()
         self.updateSummary(rows)

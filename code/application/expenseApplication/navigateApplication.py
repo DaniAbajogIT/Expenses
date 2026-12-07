@@ -90,7 +90,9 @@ class NavigateApplicationMixin(NavigateProjectTabsMixin, ManageApplicationTabMen
 
     def refreshDuplicates(self):
         if not hasattr(self, "reportedMovements"): return
-        groups = findDuplicateGroups(self.reportedMovements)
+        groups = findDuplicateGroups(
+            self.allMovements if getattr(self, "duplicatesAllDates", False)
+            else self.reportedMovements)
         accepted = getAcceptedDuplicates(self.connection)
         showDuplicateGroups(
             self.duplicatesTable, groups, accepted, self.showAccepted.get(),

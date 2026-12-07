@@ -67,15 +67,17 @@ class ManageExpenseToolsMixinManageexpenseconcepttools:
         return openCategoryMappingsAction(
             self, CategoryMappingsView)
 
-    def openDuplicates(self):
+    def openDuplicates(self, allDates=False):
         application = self.activeApplication()
         if not finishToolEditors(application): return
+        application.duplicatesAllDates = allDates
         application.refresh()
         if application.duplicatesWindow.state() == "withdrawn":
             configureToolWindow(application.duplicatesWindow, "Find duplicates")
         else:
             application.duplicatesWindow.lift()
             application.duplicatesWindow.focus_set()
+        application.duplicatesWindow.title("Find duplicates (all dates)" if allDates else "Find duplicates")
 
     def closeDuplicates(self):
         if not self.finishMovementAmountEdit(): return

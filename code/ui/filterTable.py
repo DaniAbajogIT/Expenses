@@ -142,6 +142,8 @@ def stripeRows(table):
         if getTableVisualization(table)["alternateRows"] and index % 2:
             background = next((table.tag_configure(tag, "background") for tag in tags
                                if table.tag_configure(tag, "background")), "")
+            if not background and table.cget("style"):
+                background = ttk.Style(table).lookup(table.cget("style"), "background")
             if background:
                 rgb = table.winfo_rgb(background)
                 color = "#{:02x}{:02x}{:02x}".format(*(int(value / 257 * 0.95) for value in rgb))

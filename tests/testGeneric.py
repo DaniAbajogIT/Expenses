@@ -10421,7 +10421,36 @@ class TestImportWindows(unittest.TestCase):
         with patch.object(app, "openDuplicates") as openDuplicates:
             app.refreshAfterImport()
             self.root.update()
-        openDuplicates.assert_called_once()
+        openDuplicates.assert_called_once_with(allDates=True)
+        with self.connection:
+            self.connection.execute("UPDATE movements SET duplicateAccepted = 1")
+        with patch.object(app, "openDuplicates") as openDuplicates:
+            app.refreshAfterImport()
+            self.root.update()
+        openDuplicates.assert_not_called()
+
+    def testImportOpensDuplicatesAfterClosingPreviewOutsideSelectedPeriod(self):
+        saveMovement(self.connection, "2006-11-19", "Gasto", "Repeated purchase", "10")
+        app = Application(self.root, self.connection)
+        app.periodStart.set("2026-01-01")
+        app.periodEnd.set("2026-12-31")
+        self.assertTrue(app.applyPeriod())
+        view = GenericView(self.root, lambda: self.connection, app.refreshAfterImport)
+        view.text.insert("1.0", "Date\tDescription\tAmount\n2006-11-19\tRepeated purchase\t-10")
+        view.prepareTable()
+        with patch("showImport.messagebox.showinfo") as info:
+            info.side_effect = lambda *args, **kwargs: self.assertEqual(app.duplicatesWindow.state(), "withdrawn")
+            view.importSelected()
+        self.root.update()
+        self.assertFalse(view.window.winfo_exists())
+        self.assertNotEqual(app.duplicatesWindow.state(), "withdrawn")
+        self.assertEqual(app.duplicatesTable.tableFilter.items, ["local:2"])
+        self.assertEqual(app.period, ("2026-01-01", "2026-12-31"))
+        app.refresh()
+        self.assertEqual(app.duplicatesTable.tableFilter.items, ["local:2"])
+        app.closeDuplicates()
+        app.openDuplicates()
+        self.assertEqual(app.duplicatesTable.tableFilter.items, [])
 
     def testImportPreviewFitsLongValues(self):
         view = GenericView(self.root, lambda: self.connection, lambda: None)
