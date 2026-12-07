@@ -1,3 +1,7 @@
+from tests.testSupport import prepareSourcePaths
+
+prepareSourcePaths()
+
 import subprocess
 import sys
 import tempfile

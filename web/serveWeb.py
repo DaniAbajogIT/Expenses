@@ -12,6 +12,10 @@ sourcePath = webPath.parent
 if str(sourcePath) not in sys.path:
     sys.path.insert(0, str(sourcePath))
 
+from sourceBootstrap import prepareSourcePaths
+
+prepareSourcePaths(sourcePath)
+
 from web.loadWebData import loadWebData
 
 

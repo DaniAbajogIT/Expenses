@@ -1,3 +1,7 @@
+from tests.testSupport import prepareSourcePaths
+
+prepareSourcePaths()
+
 import sqlite3
 import tempfile
 import unittest

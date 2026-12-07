@@ -1,3 +1,7 @@
+from tests.testSupport import prepareSourcePaths
+
+prepareSourcePaths()
+
 from isolateTestDesktop import isolateTestDesktop
 
 isolateTestDesktop()

@@ -1,5 +1,9 @@
 import sys
 
+from sourceBootstrap import prepareSourcePaths
+
+prepareSourcePaths()
+
 if __name__ == "__main__":
     from useEnvironment import useEnvironment
     useEnvironment()

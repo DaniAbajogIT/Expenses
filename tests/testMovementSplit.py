@@ -1,3 +1,7 @@
+from tests.testSupport import prepareSourcePaths
+
+prepareSourcePaths()
+
 import unittest
 
 from prepareDatabaseSplit import childWithinDays, matchSplitMovements

@@ -1,3 +1,7 @@
+from tests.testSupport import prepareSourcePaths
+
+prepareSourcePaths()
+
 from isolateTestDesktop import isolateTestDesktop
 
 isolateTestDesktop()
@@ -1336,12 +1340,13 @@ class TestMaterialMigration(unittest.TestCase):
              formatAmount(1000), "m2"))
 
     def testProductionCodeHasNoTaskDomainTerm(self):
-        root = Path(__file__).parent
-        migrationFile = root / "upgradeExpenseDatabase.py"
+        root = Path(__file__).resolve().parents[1]
+        migrationFile = root / "code" / "database" / "upgradeExpenseDatabase.py"
         offenders = []
         for path in root.rglob("*.py"):
             if (path.name.startswith("test")
                     or path == migrationFile
+                    or "tests" in path.parts
                     or "__pycache__" in path.parts):
                 continue
             text = path.read_text(encoding="utf-8")

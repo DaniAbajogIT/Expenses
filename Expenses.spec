@@ -3,6 +3,17 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules
 
 
+sourceRoots = [Path("code"), Path("lib")]
+sourceFiles = [
+    path
+    for root in sourceRoots
+    for path in root.rglob("*.py")
+    if path.name not in ("Expenses.py", "__init__.py")
+]
+sourcePaths = [Path("."), *sourceRoots]
+sourcePaths += [path.parent for path in sourceFiles]
+sourcePaths = list(dict.fromkeys(str(path) for path in sourcePaths))
+
 hiddenImports = collect_submodules("google")
 hiddenImports += collect_submodules("google_auth_oauthlib")
 hiddenImports += collect_submodules("openpyxl")
@@ -10,20 +21,16 @@ hiddenImports += collect_submodules("PIL")
 hiddenImports += collect_submodules("pymupdf")
 hiddenImports += collect_submodules("docx")
 hiddenImports += collect_submodules("reportlab")
-hiddenImports += [
-    path.stem
-    for path in Path(".").glob("*.py")
-    if not path.name.startswith("test")
-]
+hiddenImports += [path.stem for path in sourceFiles]
 for package in ("expenseApplication", "projectTickets", "splitDatabase"):
     hiddenImports += collect_submodules(package)
 hiddenImports = list(dict.fromkeys(hiddenImports))
 
 analysis = Analysis(
     ["Expenses.py"],
-    pathex=["."],
+    pathex=sourcePaths,
     binaries=[],
-    datas=[("categoryReference.tsv", ".")],
+    datas=[("lib/data/categoryReference.tsv", "lib/data")],
     hiddenimports=hiddenImports,
     hookspath=[],
     runtime_hooks=[],

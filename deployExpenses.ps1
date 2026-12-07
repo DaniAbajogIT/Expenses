@@ -28,10 +28,12 @@ if (-not (Test-Path -LiteralPath $python)) {
 
 Push-Location $expensesPath
 try {
+    $applicationPaths = @(
+        (Join-Path $expensesPath "bin\Expenses.exe"),
+        (Join-Path $expensesPath "Expenses.exe"))
     $running = Get-CimInstance Win32_Process |
         Where-Object {
-            $_.ExecutablePath -eq (
-                Join-Path $expensesPath "Expenses.exe")
+            $_.ExecutablePath -in $applicationPaths
         }
     if ($running) {
         throw "Close Expenses.exe before deploying. Running PID(s): $($running.ProcessId -join ', ')"
@@ -57,7 +59,7 @@ try {
     Write-Host "Running the focused web regression..."
     InvokeCheckedCommand $python @(
         "-m", "unittest",
-        "testWeb.TestExpensesWeb.testDashboardReadsDesktopDatabase")
+        "tests.testWeb.TestExpensesWeb.testDashboardReadsDesktopDatabase")
 
     $protectedFiles = & $git ls-files `
         "*.sqlite" "*.sqlite3" "*.db" "*.exe" `
@@ -112,12 +114,12 @@ try {
     }
 
     $executable = Get-Item (
-        Join-Path $expensesPath "Expenses.exe")
+        Join-Path $expensesPath "bin\Expenses.exe")
     Write-Host "Deployment complete."
     Write-Host "Commit: $releasedCommit"
     Write-Host "Windows: $($executable.FullName)"
     Write-Host "Web: $pagesUrl/"
-    Write-Host "Web package: $(Join-Path $expensesPath 'distWeb\ExpensesWeb.zip')"
+    Write-Host "Web package: $(Join-Path $expensesPath 'bin\ExpensesWeb.zip')"
 } finally {
     Pop-Location
 }

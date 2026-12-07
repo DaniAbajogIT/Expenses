@@ -41,7 +41,7 @@ py -m venv "$env:LOCALAPPDATA\Expenses\venv"
 PowerShell -ExecutionPolicy Bypass -File .\Expenses\buildWindows.ps1
 ```
 
-The executable is created as `Expenses\Expenses.exe`. Temporary build files remain inside the `Expenses` folder only while PyInstaller is running and are removed afterwards; no `dist` copy and no executable outside the `Expenses` folder are created. Copy the single executable to another 64-bit Windows computer and run it. The first launch can be slower because the bundled files are extracted to a temporary directory.
+The executable is created as `Expenses\bin\Expenses.exe`. Temporary build files remain inside the `Expenses` folder only while PyInstaller is running and are removed afterwards. Copy the single executable to another 64-bit Windows computer and run it. The first launch can be slower because the bundled files are extracted to a temporary directory.
 
 The Windows build uses Python bytecode optimization level 2 and stripped executable metadata while keeping the existing Tkinter application and SQLite format unchanged.
 
@@ -53,7 +53,7 @@ The `web` directory is a separate read-only route that reuses the Expenses SQLit
 PowerShell -ExecutionPolicy Bypass -File .\Expenses\buildWeb.ps1
 ```
 
-This creates `Expenses\distWeb\ExpensesWeb.zip`. Unpack it on a computer with Python and the desktop requirements, then start:
+This creates `Expenses\bin\ExpensesWeb.zip`. Unpack it on a computer with Python and the desktop requirements, then start:
 
 ```powershell
 py .\web\serveWeb.py --database "C:\path\to\expenses.sqlite3"
@@ -61,7 +61,7 @@ py .\web\serveWeb.py --database "C:\path\to\expenses.sqlite3"
 
 Open the printed local URL in a browser and enter the printed private access token. The page is responsive and can be installed as a PWA when the browser supports it. It currently shows summary totals, accounting months, projects and recent movements; it does not modify the database. The server binds to `127.0.0.1` by default. For controlled access from a phone on the same trusted network, add `--host 0.0.0.0`; keep the token private and do not expose this server directly to the internet.
 
-Windows remains available through the original `Expenses.py` and `Expenses.exe`. The web package has independent startup, static UI and release files, so Windows and browser/mobile development can proceed separately while sharing domain modules and the same database format.
+Windows remains available through the top-level `Expenses.py` launcher and `bin\Expenses.exe`. The web package has independent startup, static UI and release files, so Windows and browser/mobile development can proceed separately while sharing domain modules and the same database format.
 
 The static `web/static` route is also deployed as a full mobile PWA. On that route, choose **Open database** and select an Expenses `.sqlite3` file. It includes dashboard, monthly summaries, Movements, Categories, Budgets, Projects, Materials, Tickets, Items, Products, Suppliers, every database table and a SQL/CSV utility. Rows can be searched, added, edited or deleted. Linked material budgets and project totals are recalculated automatically. **Save database** writes back through the browser when supported or downloads the modified copy on other devices. SQLite runs through WebAssembly; the database stays on the device and is not uploaded to GitHub or a backend. This is suitable for a public PWA shell because financial data remains private.
 
@@ -69,7 +69,7 @@ Window placement, the last database and optional Google authorization files rema
 
 ## Compile and deploy everything
 
-When ready to publish a complete update, close `Expenses.exe` and run:
+When ready to publish a complete update, close `bin\Expenses.exe` and run:
 
 ```powershell
 PowerShell -ExecutionPolicy Bypass -File .\Expenses\deployExpenses.ps1
@@ -87,9 +87,9 @@ Executables are platform-specific. This build is for Windows; macOS and Linux re
 
 ## Source structure
 
-`Expenses.py` is the application façade and public callback surface. Domain behavior lives in focused modules; the `expenseApplication` package contains concept, movement, settings, period and tool mixins. The `splitDatabase` package separates view construction, source loading, detail editing, calculation and persistence. Database initialization is orchestrated by `openDatabase.py`; schema creation and remaining movement/category migrations are in `upgradeExpenseDatabase.py`. Keep new actions in verb-first modules and preserve the façade methods used by Tk callbacks and tests.
+`Expenses.py` is the public application launcher and façade. Domain modules are grouped under `code` by application, banking, budgets, categories, charts, database, importing, movements, products, projects, splitting, tickets and UI. The `expenseApplication`, `projectTickets` and `splitDatabase` packages remain inside their corresponding domains. Shared calculations, data access, formatting, parsing and validation are under `lib`; the web server and static app remain under `web`, and tests are under `tests`. Build outputs are kept in `bin`. Keep new actions in verb-first modules and preserve the façade methods used by Tk callbacks and tests.
 
-`projectTickets/manageTableEditing.py` shares the cell-editor lifecycle and permanent draft-row handling for Projects, Materials, Products, Suppliers and Tickets. Invalid edits keep their editor open; Escape cancels the edit, and completed/cancelled editors are destroyed. Background refreshes do not discard an active edit, and filtered-out rows remain available after inline saves and deletions.
+`code/projects/projectTickets/manageTableEditing.py` shares the cell-editor lifecycle and permanent draft-row handling for Projects, Materials, Products, Suppliers and Tickets. Invalid edits keep their editor open; Escape cancels the edit, and completed/cancelled editors are destroyed. Background refreshes do not discard an active edit, and filtered-out rows remain available after inline saves and deletions.
 
 ## Import
 
@@ -245,7 +245,7 @@ In **Concepts**, the description column is read-only. Clicking a category cell o
 
 Click a category name in the **Expenses** legend to open all matching movements from the selected period in **MovementsSelected**. Click Income, Expenses or Profit in the **General** legend for all corresponding movements. Ctrl+double-click an expense category name to rename it everywhere; double-click a swatch to change its color. General chart legend swatches can be recolored and the colors are saved. In **Budgets**, right-click a category to merge it into another. A merged category keeps its original name and assignments; its expenses are shown with the target category until you select **Unmerge**. **Concepts** lists each distinct movement description in the entire database, irrespective of the selected period. Unassigned concepts and groups with unassigned members appear first when the list is loaded; assigning a category does not move the row. Sorting a column overrides the initial order. **Uncategorized** counts visible rows with at least one unassigned description, respecting the reduced mode and filters. Click its **Category** cell to choose a category from the dropdown, or choose the blank entry to remove an assignment. Typing filters existing categories without regard to case, preferring names that start with the typed text; Enter or leaving the cell chooses the first match. Add new categories in **Budgets**. Ctrl+C copies the selected concept cell; Ctrl+V on a selected concept or its category dropdown assigns one existing category from the clipboard to the whole reduced group. Assignments appear in **Movements** and **Duplicates** for every exact matching description, including future imports. Different movement spelling or capitalization means a different concept.
 
-**Auto assign** in **Concepts** first checks category rules against the original descriptions in each group, then the saved category reference, and finally saved category names appearing as complete words in the displayed concept. Use **Import reference...** to paste an external table with any number of columns: prepare it, choose the **Concept** and **Category** columns, select the rows and save. The selected mappings replace the previous reference and remain in the active SQLite database; when no saved reference exists, the local `categoryReference.tsv` remains the fallback. Reference matching prefers exact descriptions, then the longest complete-word match of at least four characters. Conflicting matches are skipped. Matching ignores capitalization, accents and punctuation. The review table reports how many unassigned concepts will be assigned and how many will remain empty, then shows each original description, its current category and the proposed category. New assignments are marked **Apply Yes**; changes to existing categories are marked **Apply No** and highlighted. Select rows and use **Apply Yes** or **Apply No**, then choose **Accept changes** to apply the marked rows or **Cancel** to leave everything unchanged. New categories are created only when the corresponding assignments are accepted. Changes to the database, rules or reference invalidate the affected review. Concept records and assignments remain saved if their movements are deleted; **Concepts** shows descriptions with current movements.
+**Auto assign** in **Concepts** first checks category rules against the original descriptions in each group, then the saved category reference, and finally saved category names appearing as complete words in the displayed concept. Use **Import reference...** to paste an external table with any number of columns: prepare it, choose the **Concept** and **Category** columns, select the rows and save. The selected mappings replace the previous reference and remain in the active SQLite database; when no saved reference exists, `lib/data/categoryReference.tsv` remains the fallback. Reference matching prefers exact descriptions, then the longest complete-word match of at least four characters. Conflicting matches are skipped. Matching ignores capitalization, accents and punctuation. The review table reports how many unassigned concepts will be assigned and how many will remain empty, then shows each original description, its current category and the proposed category. New assignments are marked **Apply Yes**; changes to existing categories are marked **Apply No** and highlighted. Select rows and use **Apply Yes** or **Apply No**, then choose **Accept changes** to apply the marked rows or **Cancel** to leave everything unchanged. New categories are created only when the corresponding assignments are accepted. Changes to the database, rules or reference invalidate the affected review. Concept records and assignments remain saved if their movements are deleted; **Concepts** shows descriptions with current movements.
 
 **Tools > Movement Decomposition...** always works with parent movements. Select one or several parent rows, then choose a child database from the databases already open, a saved SQLite file, or **Manual split only**. Child movements are assigned to the latest selected parent on or before their date. Every child movement and factor is visible in the preview and selected by default; use the Use cell, change its factor, or choose **Do not use selected**. Removed child movements are no longer added. Parent movements without matching child rows stay visible with blank New date/New concept/New amount fields and remain unchanged. Manual split creates equal exact-cent parts that can be edited. Applying stores reversible references to the complete original parent and replaces only movements with approved detail rows; a final remainder keeps the original concept and any remaining amount. Split rows are marked **Split from #...** and offer **Undo split** to restore the exact original movement.
 
@@ -285,9 +285,9 @@ Files in Google Drive or similar services may sync. Close the application before
 From `Expenses`:
 
 ```powershell
-& "$env:LOCALAPPDATA\Expenses\venv\Scripts\python.exe" -m unittest testExpenses testSheet testImport testEnvironment testGeneric testMaterials
+& "$env:LOCALAPPDATA\Expenses\venv\Scripts\python.exe" -m unittest tests.testExpenses tests.testSheet tests.testImport tests.testEnvironment tests.testGeneric tests.testMaterials
 ```
-On Windows, the Tkinter test modules automatically run on a private desktop, including when individual tests are run directly. Their windows do not appear on the user's desktop. For standalone GUI test scripts, call `isolateTestDesktop()` from `isolateTestDesktop` before creating any Tk windows.
+On Windows, the Tkinter test modules automatically run on a private desktop, including when individual tests are run directly. Their windows do not appear on the user's desktop. For standalone GUI test scripts, call `isolateTestDesktop()` from `code/testing/isolateTestDesktop.py` before creating any Tk windows.
 - **View > Table visualization** controls alternate row colors, category colors in text or cell backgrounds, column borders, and Auto/On/Off column auto-adjustment for all tables.
 - Shift-clicking the Month column in Monthly selects a complete range and shows the selected monthly sum in blue.
 - Double-click a movement concept to edit its display name inline while preserving the original bank description for comparison.

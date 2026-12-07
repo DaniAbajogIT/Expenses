@@ -1,4 +1,5 @@
 import csv
+import sys
 from pathlib import Path
 
 from showConceptRules import conceptWithoutReference, normalizeConcept
@@ -12,7 +13,10 @@ def loadCategoryReference(path=None, connection=None):
             "ORDER BY lower(category), lower(description)").fetchall()
     if path is None:
         raise ValueError("Select a ConceptsCategory file or database.")
-    path = path or Path(__file__).with_name("categoryReference.tsv")
+    path = path or (
+        Path(getattr(
+            sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+        / "lib" / "data" / "categoryReference.tsv")
     with path.open(encoding="utf-8-sig", newline="") as file:
         rows = list(csv.reader(file, delimiter="\t"))
     if not rows or rows[0] != ["Category", "Concept"]:
