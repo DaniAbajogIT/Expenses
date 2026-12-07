@@ -67,6 +67,16 @@ The static `web/static` route is also deployed as a PWA. On that route, choose *
 
 Window placement, the last database and optional Google authorization files remain in `%LOCALAPPDATA%\Expenses`; they are not embedded or copied with the executable. Place `client.json` there for Google Sheets import. Database files are separate and should be backed up normally.
 
+## Compile and deploy everything
+
+When ready to publish a complete update, close `Expenses.exe` and run:
+
+```powershell
+PowerShell -ExecutionPolicy Bypass -File .\Expenses\deployExpenses.ps1
+```
+
+The deployment routine builds the optimized Windows executable, refreshes the browser/mobile package, runs the focused web regression, rejects tracked databases or credentials, commits all source changes, pushes `master`, and waits until the GitHub Pages release marker matches the deployed commit. It also prints the final executable, web package and PWA URL. GitHub's public Pages shell is code only; financial databases remain local and are selected inside the browser.
+
 ## View settings
 
 Each database stores its own chart options, legend visibility and colors, date order and period, table appearance, visible columns, sorting and filters for the main fixed-column tables, Dynamic grouping, layout, sorting and filters, duplicate visibility, concept mode, and project/material ordering. Applied numeric entries are saved only after validation. These settings follow the database when it is reopened or copied; separate databases keep separate preferences. Restoring a period does not move balance adjustments. Temporary selections and choices in import or edit dialogs are not saved.
