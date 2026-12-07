@@ -1,4 +1,4 @@
-const cacheName = "expenses-web-v2";
+const cacheName = "expenses-web-v3";
 const shell = [
   "./", "./app.css", "./app.js",
   "./manifest.webmanifest", "./icon.svg"
@@ -18,8 +18,13 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("fetch", event => {
-  if (new URL(event.request.url).pathname.endsWith("/api/dashboard")) return;
+  const url = new URL(event.request.url);
+  if (url.pathname.endsWith("/api/dashboard")) return;
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request))
+    fetch(event.request).then(response => {
+      const copy = response.clone();
+      caches.open(cacheName).then(cache => cache.put(event.request, copy));
+      return response;
+    }).catch(() => caches.match(event.request))
   );
 });
