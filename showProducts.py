@@ -4,7 +4,7 @@ from tkinter import messagebox, ttk
 
 from createChartControls import createTabToolbar
 from filterTable import TableFilter
-from filterCategoryPopup import bindCategoryPopup
+from filterCategoryPopup import bindCategoryPopup, finishPopupFocus
 from formatAmount import formatAmount
 from manageProducts import (
     deleteProducts, productMaterialUsageRows, productRows,
@@ -26,6 +26,7 @@ from projectTickets.navigateTableCells import (
 
 class ProductsView(EditProductRowsMixin, DeleteProductRowsMixin, ManageProductChangesMixin, TableEditing, ttk.Frame):
     editableColumns = ("concept", "magnitude", "unitPrice", "supplier")
+    draftEntryColumn = "concept"
     def __init__(
             self, parent, connection, onChange,
             onReferenceOpen=None, deferRefresh=False):
@@ -57,6 +58,7 @@ class ProductsView(EditProductRowsMixin, DeleteProductRowsMixin, ManageProductCh
                 anchor="e" if column == "unitPrice" else "w")
         self.table.pack(fill="both", expand=True)
         self.table.bind("<Double-Button-1>", self.editCell)
+        self.table.bind("<ButtonRelease-1>", self.editCell, add="+")
         self.table.bind("<Button-3>", self.openMenu)
         self.table.bind("<Return>", self.editSelection)
         self.tableFilter = TableFilter(self, self.table)
@@ -113,7 +115,10 @@ class ProductsView(EditProductRowsMixin, DeleteProductRowsMixin, ManageProductCh
                 values=(
                     product.concept, product.magnitude,
                     formatAmount(product.unitPriceCents),
-                    product.supplier))
+                    product.supplier),
+                tags=("productRow",))
+        self.table.tag_configure(
+            "productRow", background="#f7f0fa")
         self.ensureDraftRow()
         self.loadEditedRows()
         self.summary.set(f" | Products: {len(products)}  | New row")

@@ -98,7 +98,10 @@ class TicketsViewActions7Mixin:
             editor, bounds, self.finishItemEdit, self.cancelItemEdit)
         if column == "ticket":
             def finishTicketReturn(event):
-                self.moveTableEdit(lambda: self.finishItemEdit(event))
+                self.moveTableEdit(
+                    lambda: self.finishItemEdit(event),
+                    "row" if event.keysym in (
+                        "Return", "KP_Enter") else "column")
                 return "break"
             editor.bind("<Return>", finishTicketReturn)
             editor.bind("<KP_Enter>", finishTicketReturn)
@@ -132,10 +135,18 @@ class TicketsViewActions7Mixin:
     def startTableEdit(self, item, column):
         self.startItemEdit(item, column)
 
-    def moveSavedTableEdit(self, item, column, previousRows):
+    def moveSavedTableEdit(
+            self, item, column, previousRows, direction="column"):
         target = nextEditableCell(
             self.table, self.lastTableEditItem, column,
-            self.editableColumns, previousRows, item)
+            self.editableColumns, previousRows, item, direction)
+        if target and direction == "row":
+            rows = self.table.get_children()
+            rowPosition = rows.index(target[0])
+            target = next((
+                (row, column) for row in rows[rowPosition:]
+                if column in self.editableColumns
+                and self.isEditableItem(row)), None)
         if target and not self.isEditableItem(target[0]):
             rows = self.table.get_children()
             nextRow = next((row for row in rows[rows.index(target[0]) + 1:]

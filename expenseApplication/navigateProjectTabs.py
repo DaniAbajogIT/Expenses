@@ -79,6 +79,7 @@ class NavigateProjectTabsMixin:
         self.tabs.insert(
             position, frame, text=tabName,
             image=self.projectTabMarker, compound="left")
+        self.applyTableTabColor(frame)
         self.saveOpenProjectTabs()
         if activate: self.tabs.select(frame)
         view.selectMaterial(materialId)

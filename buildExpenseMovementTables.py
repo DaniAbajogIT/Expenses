@@ -101,6 +101,13 @@ def buildMovementTabTables(self):
         lambda event: self.catalogCharts["Tickets"].refresh()
         if self.monthlyTabs.select() == str(self.catalogCharts["Tickets"])
         else None)
+    def refreshTicketCatalogs(event=None):
+        self.productsView.refresh()
+        self.suppliersView.refresh()
+        self.catalogCharts["Products"].refresh()
+        self.catalogCharts["Suppliers"].refresh()
+    self.ticketsView.bind(
+        "<<TicketCatalogChanged>>", refreshTicketCatalogs, add="+")
     self.monthlyTable = MonthlyTotalsTable(
         self.monthlyFrame, self.selectTableCategoryMovements,
         self.selectAllMonthlyMonths, self.updateMonthlyDetail)
@@ -108,6 +115,7 @@ def buildMovementTabTables(self):
     self.monthlyTable.monthDescending = self.activeDateDescending
     self.monthlyTable.pack(fill="both", expand=True)
     self.monthlyTable.setDisabledSummaryKinds(self.disabledSummaryKinds)
+    self.applyTableTabColors()
 
 
 def buildMainMovementTable(self):

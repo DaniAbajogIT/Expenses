@@ -54,20 +54,11 @@ def saveMaterial(
         if product is None:
             raise ValueError("The selected product no longer exists.")
         unit = product[1]
-        if str(budget).strip():
-            budgetCents = abs(parseBankAmount(budget))
-            automaticBudget = 0
-        elif (automaticBudget is True
-                or previous is None
-                or previous[8] == 2):
-            budgetCents = (
-                0 if not str(totalUnits).strip()
-                else calculateAutomaticBudget(
-                    product[0], totalUnits))
-            automaticBudget = 2
-        else:
-            budgetCents = previous[6]
-            automaticBudget = 0
+        budgetCents = (
+            0 if not str(totalUnits).strip()
+            else calculateAutomaticBudget(
+                product[0], totalUnits))
+        automaticBudget = 2
     else:
         budgetCents = (
             abs(parseBankAmount(budget)) if str(budget).strip()

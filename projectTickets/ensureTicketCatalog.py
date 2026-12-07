@@ -30,7 +30,7 @@ def saveItemProduct(
     productId = saveProduct(
         connection, item.concept, item.magnitude,
         formatAmount(item.unitPriceCents), item.supplier,
-        identifier, updateItems, updateItems)
+        identifier, updateItems, True)
     return next(
         product for product in productRows(connection)
         if product.identifier == productId)

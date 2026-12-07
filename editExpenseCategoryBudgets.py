@@ -80,8 +80,20 @@ class ManageExpenseCategoriesMixinActions5MixinEditexpensecategorybudgets:
         self.budgetValue.set("")
         if cents is None: self.categoryBudgets.pop((category, periodId), None)
         else: self.categoryBudgets[(category, periodId)] = cents
+        self.updateBudgetHeading(periodId)
         self.updateExpenseCategories()
         return True
+
+    def updateBudgetHeading(self, periodId):
+        period = next((period for period in self.budgetPeriods if period[0] == periodId), None)
+        if period is None: return
+        total = sum(cents for (_, identifier), cents in self.categoryBudgets.items() if identifier == periodId)
+        column = f"budget{periodId}"
+        title = f"{period[3] or 'Budget'} · {formatAmount(total)}"
+        self.availableConcepts.heading(column, text=title)
+        width = font.nametofont("TkHeadingFont", root=self.availableConcepts).measure(title) + 30
+        if width > self.availableConcepts.column(column, "width"):
+            self.availableConcepts.column(column, width=width)
 
     def cancelCategoryBudget(self, event=None):
         self.budgetEditor.place_forget()

@@ -36,7 +36,9 @@ class TableEditing:
         def finishReturn(event):
             if isinstance(editor, ttk.Combobox):
                 self.selectPopupSuggestion(editor)
-            self.moveTableEdit(lambda: finish(event))
+            self.moveTableEdit(
+                lambda: finish(event),
+                "row" if event.keysym in ("Return", "KP_Enter") else "column")
             return "break"
         editor.bind("<Return>", finishReturn)
         editor.bind("<KP_Enter>", finishReturn)
@@ -70,17 +72,37 @@ class TableEditing:
         except tk.TclError:
             pass
 
-    def moveTableEdit(self, finish):
+    def moveTableEdit(self, finish, direction="column"):
         item, column = self.editorItem, self.editorColumn
         previousRows = self.table.get_children()
         self.lastTableEditItem = item
         if not finish(): return
-        self.moveSavedTableEdit(item, column, previousRows)
+        self.moveSavedTableEdit(
+            item, column, previousRows, direction)
 
-    def moveSavedTableEdit(self, item, column, previousRows):
+    def moveSavedTableEdit(
+            self, item, column, previousRows, direction="column"):
         target = nextEditableCell(
             self.table, self.lastTableEditItem, column,
-            getattr(self, "navigationColumns", self.editableColumns), previousRows, item)
+            getattr(self, "navigationColumns", self.editableColumns),
+            previousRows, item, direction)
+        if target and direction == "row" and hasattr(
+                self, "isEditableCell"):
+            rows = self.table.get_children()
+            rowPosition = rows.index(target[0])
+            for row in rows[rowPosition:]:
+                if self.isEditableCell(row, column):
+                    target = (row, column)
+                    break
+            else:
+                target = None
+        draftEntryColumn = getattr(
+            self, "draftEntryColumn", None)
+        if (target and target[0] == "__new"
+                and draftEntryColumn
+                and target[1] != draftEntryColumn
+                and not self.table.set("__new", draftEntryColumn)):
+            target = ("__new", draftEntryColumn)
         if target and revealTableCell(self.table, *target): self.startTableEdit(*target)
 
     def bindTablePopupReturn(self, editor, finish):
@@ -93,7 +115,9 @@ class TableEditing:
                 editor.tk.call("ttk::combobox::Unpost", editor)
                 event = tk.Event()
                 event.keysym = keysym
-                self.moveTableEdit(lambda: finish(event))
+                self.moveTableEdit(
+                    lambda: finish(event),
+                    "row" if keysym in ("Return", "KP_Enter") else "column")
                 return "break"
             item, column = self.editorItem, self.editorColumn
             previousRows = self.table.get_children()
@@ -107,7 +131,9 @@ class TableEditing:
             finally:
                 self.keyboardPopupSelection = False
             if self.editor is None:
-                self.moveSavedTableEdit(item, column, previousRows)
+                self.moveSavedTableEdit(
+                    item, column, previousRows,
+                    "row" if keysym in ("Return", "KP_Enter") else "column")
             return "break"
         command = f"{editor.register(finishPopup)} %K; break"
         for key in ("<Return>", "<KP_Enter>", "<Tab>"): editor.tk.call("bind", listbox, key, command)

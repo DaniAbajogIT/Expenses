@@ -55,6 +55,8 @@ class ProjectsViewActions3Mixin:
                 tags=("over" if spent > estimated else "normal",))
         self.ensureDraftRow()
         self.table.tag_configure("over", foreground="#b42318")
+        self.table.tag_configure(
+            "normal", background="#f7f0fa")
         self.loadEditedRows()
         self.updateOrderChoice()
         self.summary.set(

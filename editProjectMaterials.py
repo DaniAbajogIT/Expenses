@@ -86,8 +86,7 @@ class EditProjectMaterialsMixin:
         if not bounds: return
         if column == "material":
             editor = ttk.Combobox(
-                self.table, values=tuple(
-                    product.name for product in self.productByName.values()))
+                self.table, values=tuple(self.productByChoice))
         else:
             editor = ttk.Entry(self.table)
         editor.insert(0, self.table.set(item, column))
@@ -96,9 +95,7 @@ class EditProjectMaterialsMixin:
         if column == "material":
             bindSearchPopup(
                 editor,
-                lambda: tuple(
-                    product.name
-                    for product in self.productByName.values()))
+                lambda: tuple(self.productByChoice))
 
     @guardTableEdit
     def finishEdit(self, event=None):
@@ -119,7 +116,9 @@ class EditProjectMaterialsMixin:
                 if identifier is not None else None)
             linked = record.productId if record else None
             if column == "material":
-                product = self.productByName.get(value.casefold())
+                product = (
+                    self.productByChoice.get(value)
+                    or self.productByName.get(value.casefold()))
                 linked = product.identifier if product else None
                 values["material"] = product.name if product else value
                 if product is not None:

@@ -151,6 +151,8 @@ class TicketsViewActions1Mixin:
         self.table.bind("<<TreeviewSelect>>", self.notifyTicketItemsChanged, add="+")
         self.table.bind("<Button-1>", self.selectItemColumn)
         self.table.bind("<Double-Button-1>", self.editItemAt)
+        self.table.bind(
+            "<ButtonRelease-1>", self.editItemAt, add="+")
         self.table.bind("<Return>", self.editItemSelection)
         self.table.bind("<Button-3>", self.openMenu)
         self.bind(

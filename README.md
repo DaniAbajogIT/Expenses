@@ -123,7 +123,7 @@ The **General** chart's right-hand legend contains Income, Expenses and Profit; 
 
 The lower **Monthly** tab sits immediately to the right of **Movements**. Selecting the upper **Expenses** tab opens **Monthly** below, and selecting **Monthly** opens **Expenses** above. Opening Monthly by selecting months in **General** also switches the chart to Expenses; select General again to continue there.
 
-**Tools > Merge Database...** lets you choose the Parent and Child database. It creates a new SQLite database by copying Parent, applies the selected Child movements, concepts, categories and assignments to that copy, and opens the result as a new tab. Parent and Child remain unchanged. Exact movements are marked **Already** and each copy can be toggled before applying. Matching internal transfers are handled separately with **Find Internal Transfers...**; it previews expense/income pairs and deletes both sides only for the selected pairs.
+**Tools > Merge Database...** lets you choose the Parent and Child database. It creates a new SQLite database by copying Parent, applies the selected Child movements, concepts, categories and assignments to that copy, and opens the result as a new tab. Parent and Child remain unchanged. Exact movements are marked **Already** and each copy can be toggled before applying. Matching internal transfers are handled separately with **Find Internal Transfers...**; it previews expense/income pairs and deletes both sides only for the selected pairs. Transfer descriptions may use directional wording such as `To`, `Pago`, `Sent` or `Received`; when both sides contain the same counterparty, matching amounts can be paired up to 31 days apart.
 
 ## Reuse concept/category mappings
 
@@ -138,6 +138,8 @@ Right-click an expense movement and choose **Correct overstated income...** when
 The lower **Projects** tab is an editable table for projects such as `Roof` or `Chicken coop`. Creating a project, including with **New project...**, keeps you in this table; it never opens the project's details automatically. The project Budget is read-only and equals the sum of material budgets. Previously stored manual project budgets are retained but no longer used for the total. Double-click a read-only cell to open the project; double-click **Items** to show only that project's lines in Tickets. Right-click a project tab and choose **Close project tab** to close the project table and chart. Add a material using **New material...** or the new row. New materials start with Quantity `1` and Units `units`; both can be edited. A ticket item's **Split** material distributes its amount equally across the project's materials, with any remaining cents assigned in material-ID order. The material's spent amount shows its share; opening its tickets shows the full item. If the project has no materials, only **Varios** is offered instead of Split. A real **Varios** material is created automatically when needed, with the same Quantity and Units defaults; its budget follows its assigned spending until edited manually.
 
 Drag a project-specific tab in either notebook to reorder both rows together. The open tabs and their order are saved per database.
+
+Right-click any lower table tab—Movements, Monthly, Budgets, Concepts, Projects, Tickets, Products, Suppliers, or an opened project—and choose **Edit color...** to change its marker. The color is saved in that database and restored when the application reopens or the project tab is recreated.
 
 Projects initially follow their creation order. Drag a project row to define a manual order; dragging while filtered preserves the positions of hidden projects. **OrderByTime** restores the manual order, and **OrderByStatus** sorts by progress with the lowest first. Clicking **Progress** also sorts by progress, clicking again reverses the direction; the selector shows **OrderByProgressDescending** for that direction. Clicking **Project** restores the manual order. Dragging from a sorted view creates a new manual order. Both the manual order and the active order choice are saved in the database and restored on reopening; project charts and project selectors use that order too.
 
@@ -165,7 +167,9 @@ Confirming the same project preserves the ticket item's material, including an e
 
 When adding or changing ticket items would increase spending beyond a project or material budget, a warning asks whether to continue; **Yes** is selected by default. Split allocations and automatically adjusted Varios budgets are included. Choosing **No** leaves the item unsaved. The movement ticket editor checks its items when saving.
 
-When editing a table cell, Enter or Tab saves it and opens the next visible editable cell, continuing on the next row after the last editable column. Read-only and hidden columns are skipped; invalid edits stay open for correction. This also applies when choosing a value in an editor's dropdown.
+When editing a table cell, Tab saves it and opens the next visible editable column; Enter saves it and opens the same column in the next row. Read-only and hidden columns are skipped; invalid edits stay open for correction. Draft rows open their required first field before other columns. This also applies when choosing a value in an editor's dropdown.
+
+Tickets, Products, Suppliers and Projects use subtle table-specific row backgrounds and open editable cells with a click or double-click. Product-linked Materials always derive their Budget from the linked Product price and Quantity; product name, unit and price updates propagate to linked Materials.
 
 In a project's Materials table, Enter and Tab also skip Quantity, Units and Progress. These cells remain editable directly.
 

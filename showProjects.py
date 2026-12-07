@@ -4,6 +4,7 @@ from tkinter import messagebox, ttk
 
 from createChartControls import createTabToolbar
 from filterTable import TableFilter
+from filterCategoryPopup import finishPopupFocus
 from formatAmount import formatAmount
 from formatProgress import formatProgress
 from manageProjects import (
@@ -39,5 +40,6 @@ from manageProjectViewActions3 import ProjectsViewActions3Mixin
 
 class ProjectsView(ProjectsViewActions1Mixin, ProjectsViewActions2Mixin, ProjectsViewActions3Mixin, TableEditing, ttk.Frame):
     editableColumns = ("project", "days")
+    draftEntryColumn = "project"
 
 

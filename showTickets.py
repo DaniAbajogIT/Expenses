@@ -6,7 +6,8 @@ from tkinter import messagebox, ttk
 
 from createChartControls import createTabToolbar
 from filterCategoryPopup import (
-    bindCategoryPopup, categoryText, openComboboxPopup)
+    bindCategoryPopup, categoryText, finishPopupFocus,
+    openComboboxPopup)
 from filterTable import TableFilter
 from formatAmount import formatAmount
 from manageProducts import (

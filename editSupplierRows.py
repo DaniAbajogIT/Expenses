@@ -82,7 +82,8 @@ class SuppliersViewEditsupplierrows:
                 iid=str(identifier),
                 values=(
                     row[1], row[2], row[3], row[4],
-                    formatAmount(row[5])))
+                    formatAmount(row[5])),
+                tags=("supplierRow",))
         else:
             self.table.item(
                 str(identifier), values=(

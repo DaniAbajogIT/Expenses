@@ -3,10 +3,10 @@ from projectTickets.calculateProjectBudget import updateProjectBudget
 
 
 def updateAutomaticMaterialBudgets(
-        connection, productId, magnitude, price):
+        connection, productId, magnitude, price, name=None):
     rows = connection.execute(
         "SELECT id, projectId, totalUnits FROM project_materials "
-        "WHERE productId = ? AND automaticBudget = 2",
+        "WHERE productId = ?",
         (productId,)).fetchall()
     projectIds = set()
     for identifier, projectId, totalUnits in rows:
@@ -14,8 +14,9 @@ def updateAutomaticMaterialBudgets(
             0 if not str(totalUnits).strip()
             else calculateAutomaticBudget(price, totalUnits))
         connection.execute(
-            "UPDATE project_materials SET budgetCents = ?, unit = ? "
-            "WHERE id = ?", (budget, magnitude, identifier))
+            "UPDATE project_materials SET budgetCents = ?, unit = ?, "
+            "stage = COALESCE(?, stage), automaticBudget = 2 "
+            "WHERE id = ?", (budget, magnitude, name, identifier))
         projectIds.add(projectId)
     for projectId in projectIds:
         updateProjectBudget(connection, projectId)
@@ -23,10 +24,11 @@ def updateAutomaticMaterialBudgets(
 
 def recalculateProductMaterialBudgets(connection):
     products = connection.execute(
-        "SELECT id, magnitude, unitPriceCents FROM products").fetchall()
-    for productId, magnitude, price in products:
+        "SELECT id, concept, magnitude, unitPriceCents "
+        "FROM products").fetchall()
+    for productId, name, magnitude, price in products:
         updateAutomaticMaterialBudgets(
-            connection, productId, magnitude, price)
+            connection, productId, magnitude, price, name)
 
 
 def productMaterialUsageRows(connection, identifier):

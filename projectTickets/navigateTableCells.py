@@ -10,7 +10,9 @@ def guardTableEdit(action):
     return finish
 
 
-def nextEditableCell(table, item, column, editable, previousRows, originalItem):
+def nextEditableCell(
+        table, item, column, editable, previousRows, originalItem,
+        direction="column"):
     rows = table.get_children()
     if item not in rows:
         later = previousRows[previousRows.index(originalItem) + 1:] if originalItem in previousRows else ()
@@ -26,6 +28,12 @@ def nextEditableCell(table, item, column, editable, previousRows, originalItem):
         for index in range(1, count + 1)]
     columns = [name for name in displayed if name in editable]
     if not columns: return None
+    if direction == "row":
+        if item not in rows: return None
+        position = rows.index(item) + 1
+        if position >= len(rows):
+            return (item, column) if item == "__new" else None
+        return rows[position], column
     if column in displayed:
         following = [name for name in displayed[displayed.index(column) + 1:] if name in editable]
         if following: return item, following[0]

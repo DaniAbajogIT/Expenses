@@ -2276,6 +2276,27 @@ class TestTableEditing(unittest.TestCase):
                 "WHERE key = 'projects_tab_name'").fetchone(),
             ("Obras",))
 
+    def testTableTabColorsPersistForEveryLowerTab(self):
+        from Expenses import Application
+        app = Application(self.root, self.connection)
+        with patch(
+                "Expenses.colorchooser.askcolor",
+                return_value=((18, 52, 86), "#123456")):
+            app.editTableTabColor(str(app.productsFrame))
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT value FROM app_settings "
+                "WHERE key = 'table_tab_color_products'").fetchone(),
+            ("#123456",))
+        image = app.tabs.tab(app.productsFrame, "image")
+        self.assertTrue(image)
+        reopened = Application(self.root, self.connection)
+        self.assertTrue(reopened.tabs.tab(
+            reopened.productsFrame, "image"))
+        self.assertEqual(
+            reopened.tableTabColor(
+                str(reopened.productsFrame)), "#123456")
+
     def testProjectTabsDragSynchronizesBothRowsAndPersists(self):
         from Expenses import Application
         from projectTickets.reorderProjectTabs import projectTabIds
@@ -2548,6 +2569,28 @@ class TestTableEditing(unittest.TestCase):
                 str(manual.identifier), "unitPrice"),
             "10,00 €")
 
+    def testMaterialProductListShowsTicketProductDetails(self):
+        saveProduct(
+            self.connection, "Ceramic tile", "m2",
+            "12,50", "Builder")
+        view = ProjectMaterialsView(
+            self.root, self.connection, self.projectId,
+            lambda: None)
+        with patch.object(
+                view.table, "bbox",
+                return_value=(0, 0, 180, 22)):
+            view.startEdit("__new", "material")
+        choice = "Ceramic tile | 12,50 € | Builder | m2"
+        self.assertIn(choice, view.editor.cget("values"))
+        self.setEditorText(view, choice)
+        self.assertTrue(view.finishEdit())
+        material = materialRows(
+            self.connection, self.projectId)[0]
+        self.assertEqual(material.name, "Ceramic tile")
+        self.assertEqual(material.unitPriceCents, 1250)
+        self.assertEqual(material.supplier, "Builder")
+        self.assertEqual(material.magnitude, "m2")
+
     def testMaterialKeyboardNavigationSkipsLessUsedColumns(self):
         first = saveMaterial(self.connection, self.projectId, "First")
         second = saveMaterial(self.connection, self.projectId, "Second")
@@ -2557,9 +2600,9 @@ class TestTableEditing(unittest.TestCase):
         self.root.deiconify()
         self.root.update()
         view.startEdit(str(first), "material")
-        for key, expected in (("<Return>", (str(first), "budget")),
-                              ("<Tab>", (str(second), "material")),
-                              ("<Return>", (str(second), "budget")),
+        for key, expected in (("<Return>", (str(second), "material")),
+                              ("<Tab>", (str(second), "budget")),
+                              ("<Return>", ("__new", "material")),
                               ("<Tab>", ("__new", "material"))):
             view.editor.focus_force()
             self.root.update()

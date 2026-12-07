@@ -4,10 +4,10 @@ from tkinter import messagebox, ttk
 
 from createChartControls import createTabToolbar
 from filterCategoryPopup import (
-    bindCategoryPopup, openComboboxPopup)
+    bindCategoryPopup, finishPopupFocus, openComboboxPopup)
 from filterTable import TableFilter
 from formatAmount import formatAmount
-from manageProducts import productRows
+from manageProducts import productChoiceLabel, productRows
 from manageProjects import (
     deleteMaterial, enableProjectBudget, materialRows, saveMaterial,
     saveMaterialOrder)
@@ -26,6 +26,7 @@ from renderProjectMaterialProgress import RenderProjectMaterialProgressMixin
 class ProjectMaterialsView(EditProjectMaterialsMixin, DeleteProjectMaterialsMixin, RenderProjectMaterialProgressMixin, TableEditing, ttk.Frame):
     editableColumns = ("material", "budget", "quantity", "units", "progress")
     navigationColumns = ("material", "budget")
+    draftEntryColumn = "material"
     def __init__(self, parent, connection, projectId, onChange, onOpenTickets=None):
         super().__init__(parent, padding=8)
         self.connection = connection
@@ -40,6 +41,7 @@ class ProjectMaterialsView(EditProjectMaterialsMixin, DeleteProjectMaterialsMixi
         self.draggedMaterial = self.dragMaterialY = None
         self.dragMaterialMoved = False
         self.productByName = {}
+        self.productByChoice = {}
         controls = createTabToolbar(self, pady=(0, 4))
         self.tabControls = controls
         ttk.Button(controls, text="New material...", command=self.createNewMaterial).pack(side="left", padx=(0, 6))
@@ -96,6 +98,9 @@ class ProjectMaterialsView(EditProjectMaterialsMixin, DeleteProjectMaterialsMixi
         products = productRows(self.connection)
         self.productByName = {
             product.name.casefold(): product for product in products}
+        self.productByChoice = {
+            productChoiceLabel(product): product
+            for product in products}
         if self.appliedOrder == "ByStatus":
             rows.sort(key=lambda material: material.status == "Closed")
         for material in rows:

@@ -9894,6 +9894,16 @@ class TestImportWindows(unittest.TestCase):
             [(pair[0][0], pair[1][0]) for pair in transferPairs(movements)],
             [(3, 4)])
 
+    def testTransferPairsMatchKrataPaymentCounterparty(self):
+        movements = [
+            (1, "2026-11-23", "Gasto", "To KRATA sa", 42350, ""),
+            (2, "2026-12-01", "Ingreso", "Pago de KRATA S.A.", 42350, ""),
+            (3, "2026-11-24", "Gasto", "Coffee", 42350, ""),
+            (4, "2026-11-25", "Ingreso", "Store", 42350, "")]
+        pairs = transferPairs(movements)
+        self.assertEqual(
+            [(pair[0][0], pair[1][0]) for pair in pairs], [(1, 2)])
+
     def testTransferPairsTableShowsBothSidesAndDeleteColumn(self):
         with self.connection:
             self.connection.executemany(

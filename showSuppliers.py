@@ -4,6 +4,7 @@ from tkinter import messagebox, ttk
 
 from createChartControls import createTabToolbar
 from filterTable import TableFilter
+from filterCategoryPopup import finishPopupFocus
 from formatAmount import formatAmount
 from manageSuppliers import deleteSupplier, saveSupplier, supplierRows
 from projectTickets.manageTableEditing import TableEditing, guardTableEdit
@@ -15,6 +16,7 @@ from refreshSupplierRows import SuppliersViewRefreshsupplierrows
 
 class SuppliersView(SuppliersViewEditsupplierrows, SuppliersViewRefreshsupplierrows, TableEditing, ttk.Frame):
     editableColumns = ("supplier",)
+    draftEntryColumn = "supplier"
     def __init__(
             self, parent, connection, onChange, onTicketsOpen=None,
             deferRefresh=False):
@@ -53,6 +55,7 @@ class SuppliersView(SuppliersViewEditsupplierrows, SuppliersViewRefreshsupplierr
         self.table.bind(
             "<Double-Button-1>", self.openSupplierTickets, add="+")
         self.table.bind("<Return>", self.editSelection)
+        self.table.bind("<ButtonRelease-1>", self.editCell, add="+")
         self.table.bind("<Button-3>", self.openMenu)
         self.editor = None
         self.editorItem = None

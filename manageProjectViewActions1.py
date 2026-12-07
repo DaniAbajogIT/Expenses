@@ -90,6 +90,8 @@ class ProjectsViewActions1Mixin:
         self.table.bind("<B1-Motion>", self.dragProject, add="+")
         self.table.bind("<ButtonRelease-1>", self.finishProjectDrag, add="+")
         self.table.bind("<Double-Button-1>", self.editCell, add="+")
+        self.table.bind(
+            "<ButtonRelease-1>", self.editProjectClick, add="+")
         self.table.bind("<Triple-Button-1>", self.openProject)
         self.table.bind("<Return>", self.editSelection)
         self.table.bind("<Button-3>", self.openMenu)
@@ -105,6 +107,10 @@ class ProjectsViewActions1Mixin:
 
     def page(self):
         return self
+
+    def editProjectClick(self, event):
+        if self.dragProjectMoved: return
+        return self.editCell(event)
 
     def editSelection(self, event=None):
         item = next(iter(self.table.selection()), "__new")

@@ -161,7 +161,7 @@ class EditProductRowsMixin:
         identifier = saveProduct(
             self.connection, concept, values["magnitude"] or "units",
             values["unitPrice"] or "0", values["supplier"],
-            identifier, updateItems, updateItems)
+            identifier, updateItems, True)
         return identifier, original
 
     def restoreProductItem(self, item):
@@ -192,7 +192,8 @@ class EditProductRowsMixin:
                 values=(
                     product.name, product.magnitude,
                     formatAmount(product.unitPriceCents),
-                    product.supplier))
+                    product.supplier),
+                tags=("productRow",))
         if item == "__new":
             self.table.item("__new", values=("", "", "", ""))
         self.loadEditedRows()

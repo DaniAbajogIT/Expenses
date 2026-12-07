@@ -76,7 +76,7 @@ def saveProduct(
                 price, supplier)
         if updateMaterials is not False:
             updateAutomaticMaterialBudgets(
-                connection, identifier, magnitude, price)
+                connection, identifier, magnitude, price, name)
     return identifier
 
 
@@ -173,9 +173,14 @@ def deleteProducts(connection, identifiers):
     return deleted
 
 
-def productChoices(products):
-    return {
+def productChoiceLabel(product):
+    return (
         f"{product.name} | {formatAmount(product.unitPriceCents)}"
         f" | {product.supplier or 'No supplier'}"
-        f" | {product.magnitude}": product
+        f" | {product.magnitude}")
+
+
+def productChoices(products):
+    return {
+        productChoiceLabel(product): product
         for product in products}

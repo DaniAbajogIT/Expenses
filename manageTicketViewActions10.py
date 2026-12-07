@@ -58,6 +58,7 @@ class TicketsViewActions10Mixin:
         applyProduct(item, saveItemProduct(self.connection, item))
         self.ticketCreatedProductIds.add(item.productId)
         self.loadReferenceCaches()
+        self.event_generate("<<TicketCatalogChanged>>")
 
     def syncLinkedProduct(
             self, editor, item, column, linkedProduct, previousSupplier):
@@ -105,6 +106,7 @@ class TicketsViewActions10Mixin:
                         == linkedProduct.identifier):
                     applyProduct(linkedItem, product)
         self.loadReferenceCaches()
+        self.event_generate("<<TicketCatalogChanged>>")
         return True
 
     def refreshItemRows(self):
