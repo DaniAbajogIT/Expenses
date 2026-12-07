@@ -63,6 +63,8 @@ Open the printed local URL in a browser and enter the printed private access tok
 
 Windows remains available through the original `Expenses.py` and `Expenses.exe`. The web package has independent startup, static UI and release files, so Windows and browser/mobile development can proceed separately while sharing domain modules and the same database format.
 
+The static `web/static` route is also deployed as a PWA. On that route, choose **Open database** and select an Expenses `.sqlite3` file. SQLite runs in the browser through WebAssembly; the database stays on the device and is not uploaded to GitHub or a backend. This is suitable for a public PWA shell because financial data remains private.
+
 Window placement, the last database and optional Google authorization files remain in `%LOCALAPPDATA%\Expenses`; they are not embedded or copied with the executable. Place `client.json` there for Google Sheets import. Database files are separate and should be backed up normally.
 
 ## View settings

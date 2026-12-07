@@ -5,18 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#174b69">
   <title>Expenses Web</title>
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/app.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./app.css">
 </head>
 <body>
   <header>
     <div>
       <p class="eyebrow">Expenses</p>
-      <h1 id="databaseName">Loading database…</h1>
+      <h1 id="databaseName">Expenses Web</h1>
     </div>
-    <button id="refreshButton" type="button">Refresh</button>
+    <button id="databaseButton" type="button">Open database</button>
   </header>
   <main>
+    <section id="databasePanel" class="token-panel">
+      <h2>Open your Expenses database</h2>
+      <p>The SQLite file is processed only in this browser. It is not uploaded to GitHub or any server.</p>
+      <input id="databaseInput" type="file" accept=".sqlite,.sqlite3,.db,application/vnd.sqlite3,application/x-sqlite3" hidden>
+      <button id="chooseDatabaseButton" type="button">Choose .sqlite3 file</button>
+    </section>
     <section id="tokenPanel" class="token-panel" hidden>
       <h2>Private access</h2>
       <p>Enter the token printed by the Expenses Web server.</p>
@@ -48,6 +54,7 @@
       </div>
     </section>
   </main>
-  <script src="/app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
