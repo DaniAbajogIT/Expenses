@@ -255,6 +255,7 @@ byId("tokenForm").addEventListener("submit", event => {
   loadServerDashboard().catch(showError);
 });
 window.addEventListener("load", () => {
+  if (location.hostname.endsWith(".github.io")) return;
   loadServerDashboard().catch(() => {});
 });
 if ("serviceWorker" in navigator) {
