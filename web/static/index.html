@@ -14,7 +14,10 @@
       <p class="eyebrow">Expenses</p>
       <h1 id="databaseName">Expenses Web</h1>
     </div>
-    <button id="databaseButton" type="button">Open database</button>
+    <div class="header-actions">
+      <button id="databaseButton" type="button">Open</button>
+      <button id="saveButton" type="button" disabled>Save database</button>
+    </div>
   </header>
   <main>
     <section id="databasePanel" class="token-panel">
@@ -32,28 +35,89 @@
       </form>
     </section>
     <section id="errorPanel" class="error" hidden></section>
-    <section id="summary" class="summary-grid"></section>
-    <section>
-      <div class="section-heading">
-        <h2>Monthly</h2>
-        <span id="periodLabel"></span>
-      </div>
-      <div id="months" class="months"></div>
-    </section>
-    <section>
-      <div class="section-heading"><h2>Projects</h2></div>
-      <div id="projects" class="cards"></div>
-    </section>
-    <section>
-      <div class="section-heading"><h2>Recent movements</h2></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="amount">Amount</th></tr></thead>
-          <tbody id="movements"></tbody>
-        </table>
-      </div>
-    </section>
+    <div id="application" hidden>
+      <nav id="tabs" class="tabs" aria-label="Expenses sections">
+        <button data-view="dashboard" class="active">Dashboard</button>
+        <button data-view="movements">Movements</button>
+        <button data-view="concepts">Categories</button>
+        <button data-view="budgets">Budgets</button>
+        <button data-view="projects">Projects</button>
+        <button data-view="materials">Materials</button>
+        <button data-view="tickets">Tickets</button>
+        <button data-view="items">Items</button>
+        <button data-view="products">Products</button>
+        <button data-view="suppliers">Suppliers</button>
+        <button data-view="database">Database</button>
+      </nav>
+      <section id="dashboardView" class="view">
+        <section id="summary" class="summary-grid"></section>
+        <section>
+          <div class="section-heading">
+            <h2>Monthly</h2>
+            <span id="periodLabel"></span>
+          </div>
+          <div id="months" class="months"></div>
+        </section>
+        <section>
+          <div class="section-heading"><h2>Projects</h2></div>
+          <div id="projects" class="cards"></div>
+        </section>
+        <section>
+          <div class="section-heading"><h2>Recent movements</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="amount">Amount</th></tr></thead>
+              <tbody id="movements"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+      <section id="tableView" class="view" hidden>
+        <div class="section-heading editor-actions">
+          <div>
+            <h2 id="tableTitle"></h2>
+            <span id="tableSummary"></span>
+          </div>
+          <div>
+            <input id="tableSearch" type="search" placeholder="Search…" aria-label="Search rows">
+            <button id="addRowButton" type="button">Add row</button>
+          </div>
+        </div>
+        <div class="table-wrap data-wrap">
+          <table id="dataTable"></table>
+        </div>
+      </section>
+      <section id="databaseView" class="view" hidden>
+        <div class="section-heading editor-actions">
+          <div>
+            <h2>Database utilities</h2>
+            <span>Inspect or edit every table in the Expenses schema.</span>
+          </div>
+          <select id="databaseTable"></select>
+        </div>
+        <div class="query-panel">
+          <textarea id="sqlQuery" aria-label="SQL query" spellcheck="false">SELECT * FROM movements ORDER BY date DESC LIMIT 100;</textarea>
+          <button id="runQueryButton" type="button">Run SQL</button>
+          <button id="copyCsvButton" type="button">Copy result as CSV</button>
+        </div>
+        <div id="queryMessage"></div>
+        <div class="table-wrap data-wrap"><table id="queryTable"></table></div>
+      </section>
+    </div>
   </main>
+  <dialog id="rowDialog">
+    <form id="rowForm" method="dialog">
+      <div class="dialog-heading">
+        <h2 id="rowDialogTitle">Edit row</h2>
+        <button type="button" id="closeDialogButton" aria-label="Close">×</button>
+      </div>
+      <div id="rowFields" class="row-fields"></div>
+      <div class="dialog-actions">
+        <button type="button" id="deleteRowButton" class="danger">Delete</button>
+        <button type="submit" id="saveRowButton">Save</button>
+      </div>
+    </form>
+  </dialog>
   <script src="https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js"></script>
   <script src="./app.js"></script>
 </body>

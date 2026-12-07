@@ -15,6 +15,7 @@ header {
   color: white;
   background: #174b69;
 }
+.header-actions { display: flex; gap: 8px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.3rem, 4vw, 2rem); }
 h2 { font-size: 1rem; }
@@ -29,6 +30,7 @@ button {
   cursor: pointer;
 }
 button.secondary { color: white; background: #174b69; }
+button:disabled { opacity: .55; cursor: default; }
 main {
   width: min(1200px, calc(100% - 28px));
   margin: 18px auto 48px;
@@ -73,10 +75,60 @@ td:nth-child(2) { white-space: normal; min-width: 220px; }
 .token-panel button { color: white; background: #174b69; }
 .token-panel > button { margin-top: 10px; }
 .error { border-radius: 10px; color: #7d2029; background: #ffe9eb; }
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  overflow-x: auto;
+}
+.tabs button { white-space: nowrap; color: #315466; background: #dce9ee; }
+.tabs button.active { color: white; background: #174b69; }
+.editor-actions { align-items: center; gap: 12px; }
+.editor-actions > div:last-child { display: flex; gap: 8px; }
+.editor-actions input, .editor-actions select, textarea, dialog input {
+  border: 1px solid #b9cbd3;
+  border-radius: 8px;
+  padding: 9px;
+  background: white;
+}
+.data-wrap table { min-width: 720px; }
+.data-wrap tr { cursor: pointer; }
+.data-wrap tbody tr:hover { background: #edf6fa; }
+.query-panel { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-bottom: 8px; }
+.query-panel textarea { min-height: 110px; resize: vertical; font-family: ui-monospace, monospace; }
+.query-panel button { align-self: start; }
+#queryMessage { min-height: 24px; color: #58717f; font-size: .85rem; }
+dialog {
+  width: min(640px, calc(100% - 24px));
+  max-height: calc(100vh - 24px);
+  border: 1px solid #b8cbd4;
+  border-radius: 14px;
+  padding: 0;
+}
+dialog::backdrop { background: #132d3b99; }
+#rowForm { padding: 18px; }
+.dialog-heading, .dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dialog-heading > button { padding: 4px 10px; font-size: 1.4rem; }
+.row-fields { display: grid; grid-template-columns: 1fr 2fr; gap: 8px 12px; margin: 18px 0; align-items: center; }
+.row-fields label { color: #526e7b; font-size: .82rem; text-transform: capitalize; }
+.row-fields input { min-width: 0; width: 100%; }
+.dialog-actions { justify-content: flex-end; }
+.dialog-actions .danger { margin-right: auto; color: #fff; background: #b42318; }
+#saveRowButton { color: white; background: #174b69; }
 @media (max-width: 520px) {
   header { padding: 14px; }
   header button { padding: 8px 10px; }
   main { width: min(100% - 20px, 1200px); }
   th, td { padding: 10px; }
   .summary-grid { grid-template-columns: 1fr 1fr; }
+  .editor-actions { align-items: stretch; flex-direction: column; }
+  .editor-actions > div:last-child, .query-panel { display: grid; grid-template-columns: 1fr; }
+  .header-actions { flex-direction: column; }
+  .row-fields { grid-template-columns: 1fr; }
 }

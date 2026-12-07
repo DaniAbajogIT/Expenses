@@ -1,16 +1,45 @@
 const byId = id => document.getElementById(id);
 let databaseBuffer = null;
 let databaseName = "";
+let fileHandle = null;
+let sqlDatabase = null;
+let activeView = "dashboard";
+let activeTable = "movements";
+let editedRow = null;
+let tableColumns = [];
+let queryResult = [];
+
+const tableViews = {
+  movements: { title: "Movements", table: "movements", order: "date DESC, id DESC" },
+  concepts: { title: "Categories", table: "concepts", order: "name" },
+  budgets: { title: "Budgets", table: "category_budgets", order: "budgetPeriodId, category" },
+  projects: { title: "Projects", table: "projects", order: "sortOrder, id" },
+  materials: { title: "Materials", table: "project_materials", order: "projectId, sortOrder, id" },
+  tickets: { title: "Tickets", table: "tickets", order: "id DESC" },
+  items: { title: "Ticket items", table: "movement_items", order: "ticketId, id" },
+  products: { title: "Products", table: "products", order: "lower(concept), unitPriceCents, id" },
+  suppliers: { title: "Suppliers", table: "suppliers", order: "lower(name)" },
+};
+
+const moneyColumns = new Set([
+  "cents", "unitPriceCents", "totalCents", "estimatedCents",
+  "budgetCents", "spentCents", "manualBudgetCents",
+  "variosBudgetCents",
+]);
 
 const euros = value => new Intl.NumberFormat("es-ES", {
   style: "currency", currency: "EUR"
-}).format(value / 100);
+}).format(Number(value) / 100);
 
-const escapeHtml = value => String(value).replace(
+const escapeHtml = value => String(value ?? "").replace(
   /[&<>"']/g, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;",
     "\"": "&quot;", "'": "&#039;"
   }[character]));
+
+function quoteIdentifier(value) {
+  return `"${String(value).replaceAll('"', '""')}"`;
+}
 
 function rows(database, sql, parameters = []) {
   const statement = database.prepare(sql);
@@ -24,9 +53,8 @@ function rows(database, sql, parameters = []) {
   return result;
 }
 
-function scalar(database, sql, fallback = 0) {
-  const result = rows(database, sql);
-  return result.length ? Object.values(result[0])[0] : fallback;
+function columnsFor(table) {
+  return rows(sqlDatabase, `PRAGMA table_info(${quoteIdentifier(table)})`);
 }
 
 function parseDate(value) {
@@ -45,35 +73,31 @@ function addMonth(value, count) {
     value.getUTCMonth() + count, 1));
 }
 
-function previousMonthStart(value, startDay) {
-  let start = monthStart(
-    value.getUTCFullYear(), value.getUTCMonth(), startDay);
-  if (value < start) {
-    start = monthStart(
-      addMonth(start, -1).getUTCFullYear(),
-      addMonth(start, -1).getUTCMonth(), startDay);
-  }
-  return start;
-}
-
 function accountingMonth(value, startDay) {
-  const start = previousMonthStart(parseDate(value), startDay);
+  const current = parseDate(value);
+  let start = monthStart(
+    current.getUTCFullYear(), current.getUTCMonth(), startDay);
+  if (current < start) {
+    const previous = addMonth(start, -1);
+    start = monthStart(
+      previous.getUTCFullYear(), previous.getUTCMonth(), startDay);
+  }
+  const next = addMonth(start, 1);
   const following = monthStart(
-    addMonth(start, 1).getUTCFullYear(),
-    addMonth(start, 1).getUTCMonth(), startDay);
+    next.getUTCFullYear(), next.getUTCMonth(), startDay);
   const middle = new Date(
     (start.getTime() + following.getTime() - 86400000) / 2);
   return middle.toISOString().slice(0, 7);
 }
 
-function readDatabaseData(database, name) {
+function readDatabaseData() {
   const settings = Object.fromEntries(rows(
-    database, "SELECT key, value FROM app_settings"
+    sqlDatabase, "SELECT key, value FROM app_settings"
   ).map(row => [row.key, row.value]));
   const monthStartDay = Math.min(
     31, Math.max(1, Number(settings.month_start_day) || 1));
   const movements = rows(
-    database,
+    sqlDatabase,
     "SELECT id, date, type, description, cents, account " +
     "FROM movements ORDER BY date DESC, id DESC");
   let income = 0;
@@ -95,45 +119,19 @@ function readDatabaseData(database, name) {
       values[movement.type === "Ingreso" ? 0 : 1] += amount;
     } catch (_) {}
   }
-  const projectTotals = rows(
-    database,
-    "SELECT projectId, SUM(budgetCents) AS budget, " +
-    "SUM(budgetCents * progress) AS weighted, " +
-    "COUNT(*) AS count, SUM(progress) AS progress " +
-    "FROM project_materials GROUP BY projectId");
   const projects = rows(
-    database,
+    sqlDatabase,
     "SELECT p.id, p.name, p.estimatedCents AS budget, p.status, " +
     "COALESCE((SELECT SUM(mi.totalCents) FROM movement_items mi " +
     "LEFT JOIN project_materials material ON material.id = mi.materialId " +
-    "WHERE COALESCE(material.projectId, mi.projectId) = p.id), 0) + " +
-    "COALESCE((SELECT SUM(m.cents) FROM project_movements pm " +
-    "JOIN movements m ON m.id = pm.movementId WHERE pm.projectId = p.id), 0) " +
-    "AS spent FROM projects p ORDER BY p.sortOrder, p.id"
-  ).map(project => {
-    const totals = projectTotals.find(
-      item => Number(item.projectId) === Number(project.id));
-    const progress = totals
-      ? Number(totals.budget) > 0
-        ? Number(totals.weighted) / Number(totals.budget)
-        : Number(totals.progress) / Number(totals.count)
-      : 0;
-    return {
-      id: Number(project.id),
-      name: project.name,
-      budget: Number(project.budget),
-      status: progress >= 100 ? "Closed" : "Open",
-      progress,
-      spent: Number(project.spent),
-    };
-  });
+    "WHERE COALESCE(material.projectId, mi.projectId) = p.id), 0) AS spent " +
+    "FROM projects p ORDER BY p.sortOrder, p.id");
   return {
-    database: name,
+    database: databaseName,
     monthStartDay,
     totals: {
       income,
       expenses,
-      savings,
       profit: income - expenses,
       current: income - expenses - savings + adjustment,
     },
@@ -145,57 +143,25 @@ function readDatabaseData(database, name) {
         expenses: values[1],
         profit: values[0] - values[1],
       })),
-    projects,
+    projects: projects.map(project => ({
+      ...project,
+      id: Number(project.id),
+      budget: Number(project.budget),
+      spent: Number(project.spent),
+      progress: Number(sqlDatabase.exec(
+        `SELECT COALESCE(SUM(budgetCents * progress) * 1.0 / NULLIF(SUM(budgetCents), 0), 0) FROM project_materials WHERE projectId = ${Number(project.id)}`)[0]?.values[0][0] || 0),
+    })),
     movements: movements.slice(0, 40).map(movement => ({
       id: Number(movement.id),
       date: movement.date,
       type: movement.type,
       description: movement.description,
       amount: Number(movement.cents),
-      account: movement.account,
     })),
   };
 }
 
-async function loadDatabaseFile(file) {
-  databaseName = file.name;
-  databaseBuffer = await file.arrayBuffer();
-  await loadLocalDatabase();
-}
-
-async function loadLocalDatabase() {
-  if (!databaseBuffer) return;
-  byId("databasePanel").hidden = true;
-  byId("databaseName").textContent = "Opening database…";
-  const SQL = await initSqlJs({
-    locateFile: file =>
-      `https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/${file}`
-  });
-  const database = new SQL.Database(new Uint8Array(databaseBuffer));
-  try {
-    render(readDatabaseData(database, databaseName));
-  } finally {
-    database.close();
-  }
-}
-
-async function loadServerDashboard() {
-  const token = sessionStorage.getItem("expensesToken") || "";
-  const response = await fetch("./api/dashboard", {
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
-  });
-  if (response.status === 401) {
-    byId("tokenPanel").hidden = false;
-    return;
-  }
-  if (!response.ok) return;
-  const data = await response.json();
-  byId("tokenPanel").hidden = true;
-  byId("databasePanel").hidden = true;
-  render(data);
-}
-
-function render(data) {
+function renderDashboard(data) {
   byId("databaseName").textContent = data.database;
   byId("periodLabel").textContent =
     `Month starts on day ${data.monthStartDay}`;
@@ -208,7 +174,7 @@ function render(data) {
   byId("summary").innerHTML = metrics.map(([label, value, color]) =>
     `<article class="metric"><span>${label}</span><strong class="${color}">${euros(value)}</strong></article>`
   ).join("");
-  byId("months").innerHTML = data.months.slice(0, 12).map(month =>
+  byId("months").innerHTML = data.months.slice(0, 24).map(month =>
     `<article class="month"><h2>${escapeHtml(month.month)}</h2>
       <div class="row"><span>Income</span><strong>${euros(month.income)}</strong></div>
       <div class="row"><span>Expenses</span><strong>${euros(month.expenses)}</strong></div>
@@ -231,33 +197,330 @@ function render(data) {
   ).join("");
 }
 
+async function loadDatabaseFile(file) {
+  databaseName = file.name;
+  databaseBuffer = await file.arrayBuffer();
+  const SQL = await initSqlJs({
+    locateFile: name =>
+      `https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/${name}`
+  });
+  if (sqlDatabase) sqlDatabase.close();
+  sqlDatabase = new SQL.Database(new Uint8Array(databaseBuffer));
+  byId("databasePanel").hidden = true;
+  byId("application").hidden = false;
+  byId("saveButton").disabled = false;
+  populateDatabaseTables();
+  renderActiveView();
+}
+
+function selectView(name) {
+  activeView = name;
+  for (const button of byId("tabs").querySelectorAll("button")) {
+    button.classList.toggle("active", button.dataset.view === name);
+  }
+  byId("dashboardView").hidden = name !== "dashboard";
+  byId("tableView").hidden = name === "dashboard" || name === "database";
+  byId("databaseView").hidden = name !== "database";
+  if (name in tableViews) {
+    activeTable = name;
+    renderTableView();
+  } else if (name === "dashboard") {
+    renderDashboard(readDatabaseData());
+  }
+}
+
+function renderActiveView() {
+  selectView(activeView);
+}
+
+function filteredRows(data, needle) {
+  if (!needle) return data;
+  needle = needle.toLocaleLowerCase();
+  return data.filter(row =>
+    Object.values(row).some(value =>
+      String(value ?? "").toLocaleLowerCase().includes(needle)));
+}
+
+function displayValue(column, value) {
+  if (moneyColumns.has(column) && value !== null) return euros(value);
+  return value ?? "";
+}
+
+function renderTableView() {
+  const config = tableViews[activeTable];
+  byId("tableTitle").textContent = config.title;
+  tableColumns = columnsFor(config.table);
+  const data = filteredRows(
+    rows(sqlDatabase, `SELECT * FROM ${quoteIdentifier(config.table)} ORDER BY ${config.order}`),
+    byId("tableSearch").value.trim());
+  byId("tableSummary").textContent = `${data.length} rows`;
+  renderDataTable(byId("dataTable"), data, tableColumns, row => {
+    editedRow = { table: config.table, values: row };
+    openRowDialog();
+  });
+}
+
+function renderDataTable(table, data, columns, onOpen) {
+  const headers = columns.map(column => column.name);
+  table.innerHTML = `<thead><tr>${headers.map(header =>
+    `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>` +
+    `<tbody>${data.map((row, index) =>
+      `<tr data-index="${index}">${headers.map(header =>
+        `<td>${escapeHtml(displayValue(header, row[header]))}</td>`
+      ).join("")}</tr>`).join("")}</tbody>`;
+  for (const rowElement of table.tBodies[0].rows) {
+    rowElement.addEventListener("click", () =>
+      onOpen(data[Number(rowElement.dataset.index)]));
+  }
+}
+
+function populateDatabaseTables() {
+  const tables = rows(
+    sqlDatabase,
+    "SELECT name FROM sqlite_master " +
+    "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+  byId("databaseTable").innerHTML = tables.map(row =>
+    `<option value="${escapeHtml(row.name)}">${escapeHtml(row.name)}</option>`
+  ).join("");
+}
+
+function openRowDialog() {
+  byId("rowDialogTitle").textContent =
+    editedRow.values ? "Edit row" : "Add row";
+  const values = editedRow.values || {};
+  const fields = byId("rowFields");
+  fields.innerHTML = tableColumns.map(column => {
+    const autoId = column.pk && column.type.toUpperCase() === "INTEGER" && !values[column.name];
+    const disabled = Boolean(
+      values[column.name] !== undefined && column.pk);
+    return `<label for="field-${escapeHtml(column.name)}">${escapeHtml(column.name)}${column.notnull ? " *" : ""}</label>` +
+      `<input id="field-${escapeHtml(column.name)}" data-column="${escapeHtml(column.name)}" value="${escapeHtml(values[column.name] ?? column.dflt_value?.replace(/^'|'$/g, "") ?? "")}" ${disabled || autoId ? "disabled" : ""}>`;
+  }).join("");
+  byId("deleteRowButton").hidden = !editedRow.values;
+  byId("rowDialog").showModal();
+  fields.querySelector("input:not(:disabled)")?.focus();
+}
+
+function fieldValues() {
+  const values = {};
+  for (const input of byId("rowFields").querySelectorAll("input:not(:disabled)")) {
+    const value = input.value;
+    const column = tableColumns.find(
+      item => item.name === input.dataset.column);
+    if (!editedRow.values && value === ""
+        && column?.dflt_value !== null) continue;
+    values[input.dataset.column] = value === "" ? null : value;
+  }
+  return values;
+}
+
+function primaryWhere(table, original) {
+  const keys = columnsFor(table).filter(column => column.pk);
+  if (!keys.length) keys.push({ name: "rowid" });
+  const values = keys.map(column => original[column.name]);
+  return {
+    clause: keys.map(column =>
+      `${quoteIdentifier(column.name)} IS ?`).join(" AND "),
+    values,
+  };
+}
+
+function saveEditedRow(event) {
+  event.preventDefault();
+  const values = fieldValues();
+  try {
+    if (editedRow.values) {
+      const primary = primaryWhere(editedRow.table, editedRow.values);
+      const columns = Object.keys(values);
+      sqlDatabase.run(
+        `UPDATE ${quoteIdentifier(editedRow.table)} SET ` +
+        columns.map(column => `${quoteIdentifier(column)} = ?`).join(", ") +
+        ` WHERE ${primary.clause}`,
+        [...columns.map(column => values[column]), ...primary.values]);
+    } else {
+      const columns = Object.keys(values);
+      sqlDatabase.run(
+        `INSERT INTO ${quoteIdentifier(editedRow.table)} (` +
+        columns.map(quoteIdentifier).join(", ") + ") VALUES (" +
+        columns.map(() => "?").join(", ") + ")",
+        columns.map(column => values[column]));
+    }
+    recalculateDerivedData();
+    databaseBuffer = sqlDatabase.export();
+    byId("rowDialog").close();
+    renderActiveView();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+function deleteEditedRow() {
+  if (!editedRow.values || !confirm("Delete this row?")) return;
+  try {
+    const primary = primaryWhere(editedRow.table, editedRow.values);
+    sqlDatabase.run(
+      `DELETE FROM ${quoteIdentifier(editedRow.table)} WHERE ${primary.clause}`,
+      primary.values);
+    recalculateDerivedData();
+    databaseBuffer = sqlDatabase.export();
+    byId("rowDialog").close();
+    renderActiveView();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+function recalculateDerivedData() {
+  if (!sqlDatabase) return;
+  const linkedMaterials = rows(
+    sqlDatabase,
+    "SELECT material.id, material.totalUnits, product.concept, " +
+    "product.magnitude, product.unitPriceCents " +
+    "FROM project_materials material JOIN products product " +
+    "ON product.id = material.productId");
+  for (const material of linkedMaterials) {
+    const quantity = Number(String(
+      material.totalUnits || "").replace(",", "."));
+    const budget = Number.isFinite(quantity)
+      ? Math.round(Number(material.unitPriceCents) * quantity)
+      : 0;
+    sqlDatabase.run(
+      "UPDATE project_materials SET stage = ?, budgetCents = ?, " +
+      "unit = ?, automaticBudget = 2 WHERE id = ?",
+      [material.concept, budget, material.magnitude, material.id]);
+  }
+  sqlDatabase.run(
+    "UPDATE projects SET estimatedCents = COALESCE((" +
+    "SELECT SUM(budgetCents) FROM project_materials " +
+    "WHERE project_materials.projectId = projects.id), 0)");
+}
+
+async function saveDatabase() {
+  if (!sqlDatabase) return;
+  recalculateDerivedData();
+  databaseBuffer = sqlDatabase.export();
+  const blob = new Blob([databaseBuffer], {
+    type: "application/vnd.sqlite3"
+  });
+  if (fileHandle?.createWritable) {
+    try {
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      showSaved("Database saved.");
+      return;
+    } catch (error) {
+      if (error.name !== "AbortError") showError(error);
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = databaseName || "Expenses.sqlite3";
+  link.click();
+  URL.revokeObjectURL(url);
+  showSaved("Modified copy downloaded.");
+}
+
+function showSaved(message) {
+  byId("errorPanel").textContent = message;
+  byId("errorPanel").classList.remove("error");
+  byId("errorPanel").hidden = false;
+  setTimeout(() => {
+    byId("errorPanel").hidden = true;
+    byId("errorPanel").classList.add("error");
+  }, 2500);
+}
+
 function showError(error) {
-  byId("databasePanel").hidden = false;
-  byId("databaseName").textContent = "Expenses Web";
+  byId("errorPanel").classList.add("error");
   byId("errorPanel").textContent = error.message;
   byId("errorPanel").hidden = false;
 }
 
-function chooseDatabase() {
+function runQuery() {
+  if (!sqlDatabase) return;
+  try {
+    const result = rows(sqlDatabase, byId("sqlQuery").value);
+    recalculateDerivedData();
+    queryResult = result;
+    if (!result.length) {
+      byId("queryMessage").textContent = "Query completed.";
+      byId("queryTable").innerHTML = "";
+      return;
+    }
+    const columns = Object.keys(result[0]).map(name => ({ name }));
+    byId("queryMessage").textContent = `${result.length} row(s)`;
+    renderDataTable(byId("queryTable"), result, columns, () => {});
+  } catch (error) {
+    byId("queryMessage").textContent = error.message;
+  }
+}
+
+async function copyQueryCsv() {
+  if (!queryResult.length) return;
+  const columns = Object.keys(queryResult[0]);
+  const csv = [
+    columns.join(","),
+    ...queryResult.map(row => columns.map(column =>
+      `"${String(row[column] ?? "").replaceAll('"', '""')}"`).join(","))
+  ].join("\n");
+  await navigator.clipboard.writeText(csv);
+  showSaved("CSV copied.");
+}
+
+async function chooseDatabase() {
+  if ("showOpenFilePicker" in window) {
+    try {
+      [fileHandle] = await window.showOpenFilePicker({
+        types: [{
+          description: "Expenses SQLite database",
+          accept: { "application/vnd.sqlite3": [".sqlite3", ".sqlite", ".db"] }
+        }]
+      });
+      await loadDatabaseFile(await fileHandle.getFile());
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
   byId("databaseInput").click();
 }
 
+byId("tabs").addEventListener("click", event => {
+  const button = event.target.closest("button[data-view]");
+  if (button) selectView(button.dataset.view);
+});
 byId("databaseButton").addEventListener("click", chooseDatabase);
 byId("chooseDatabaseButton").addEventListener("click", chooseDatabase);
-byId("databaseInput").addEventListener(
-  "change", event => {
-    const file = event.target.files[0];
-    if (file) loadDatabaseFile(file).catch(showError);
-  });
-byId("tokenForm").addEventListener("submit", event => {
-  event.preventDefault();
-  sessionStorage.setItem("expensesToken", byId("tokenInput").value.trim());
-  loadServerDashboard().catch(showError);
+byId("saveButton").addEventListener("click", () =>
+  saveDatabase().catch(showError));
+byId("databaseInput").addEventListener("change", event => {
+  fileHandle = null;
+  const file = event.target.files[0];
+  if (file) loadDatabaseFile(file).catch(showError);
 });
-window.addEventListener("load", () => {
-  if (location.hostname.endsWith(".github.io")) return;
-  loadServerDashboard().catch(() => {});
+byId("tableSearch").addEventListener("input", renderTableView);
+byId("addRowButton").addEventListener("click", () => {
+  editedRow = { table: tableViews[activeTable].table, values: null };
+  tableColumns = columnsFor(editedRow.table);
+  openRowDialog();
 });
+byId("rowForm").addEventListener("submit", saveEditedRow);
+byId("deleteRowButton").addEventListener("click", deleteEditedRow);
+byId("closeDialogButton").addEventListener("click", () =>
+  byId("rowDialog").close());
+byId("databaseTable").addEventListener("change", () => {
+  const table = byId("databaseTable").value;
+  byId("sqlQuery").value =
+    `SELECT * FROM ${quoteIdentifier(table)} LIMIT 500;`;
+  runQuery();
+});
+byId("runQueryButton").addEventListener("click", runQuery);
+byId("copyCsvButton").addEventListener("click", () =>
+  copyQueryCsv().catch(showError));
+byId("tokenForm").addEventListener("submit", event =>
+  event.preventDefault());
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js");
 }
