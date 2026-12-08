@@ -10690,6 +10690,7 @@ class TestImportWindows(unittest.TestCase):
             app.deleteMovement(app.duplicatesTable)
         self.assertEqual(len(getMovements(self.connection)), 2)
         self.assertEqual(app.duplicatesTable.get_children(), ())
+        self.assertEqual(app.duplicatesWindow.state(), "withdrawn")
 
     def testAcceptDuplicateInMain(self):
         saveMovement(self.connection, "2006-11-19", "Gasto", "Compra", "1")

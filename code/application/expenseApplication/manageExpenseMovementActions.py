@@ -24,6 +24,8 @@ class ManageExpenseMovementActionsMixin:
             identifiers = {self.movementItem(item)[0] for item in selection}
             deleteMovements(self.connection, identifiers)
             self.refresh()
+            if table is self.duplicatesTable and not self.duplicatesTable.get_children():
+                self.closeDuplicates()
         except sqlite3.Error as error:
             messagebox.showerror("Database error", str(error), parent=self.window)
 
