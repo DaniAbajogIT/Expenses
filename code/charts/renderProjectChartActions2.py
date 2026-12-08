@@ -14,7 +14,8 @@ from projectTickets.loadProjectCharts import (
 from chartTooltip import bindChartTooltip
 from manageProjectChartBars import (
     drawGroupedBars, drawOverview, groupProjectBars)
-from renderProjectChartBudget import drawBudgetPie
+from renderProjectChartBudget import (
+    drawBudgetPie, drawSharedBudgetPieLegend)
 from formatProjectChartLayout import chartAmounts, getBarLayout
 from renderProjectChartLabels import drawCompactName
 from renderProjectChartSegments import createBarHitArea, drawStacked
@@ -30,7 +31,7 @@ class ProjectChartViewActions2Mixin:
             (name, budget, spent, progress, identifier)
             for name, budget, spent, _, progress, _, identifier in self.rows]
         viewportWidth = max(self.canvas.winfo_width(), 1)
-        leftWidth = min(400, max(250, viewportWidth * 0.36))
+        leftWidth = min(440, max(320, viewportWidth * 0.52))
         height = max(self.canvas.winfo_height(), 1)
         if not self.rows:
             self.canvas.create_text(
@@ -47,17 +48,37 @@ class ProjectChartViewActions2Mixin:
             self.canvas, 12, 8, leftWidth - 24,
             "All projects overview", self.overviewMetrics, spacing=22)
         pieTop = overviewBottom + 12
-        drawBudgetPie(
-            self.canvas, 12, pieTop, leftWidth - 24, "Budget by project",
-            [(row[0], row[1]) for row in self.rows], percentage, height,
-            maxDiameter=max(0, height - pieTop - 34))
-        comparisonLeft = max(leftWidth, self.canvas.bbox("budgetPie")[2] + 12)
+        pieWidth = (leftWidth - 24) / 3
+        pieSets = (
+                ("Budget by project",
+                 [(row[0], row[1]) for row in self.rows],
+                 "budgetPie", "No budget to show."),
+                ("Spent by project",
+                 [(row[0], row[2]) for row in self.rows],
+                 "spentPie", "No spent to show."),
+                ("Progress by project",
+                 [(row[0], row[3]) for row in self.rows],
+                 "progressPie", "No progress to show."))
+        for index, (title, values, tag, emptyText) in enumerate(pieSets):
+            drawBudgetPie(
+                self.canvas, 12 + index * pieWidth, pieTop,
+                pieWidth - 8, title, values, percentage,
+                min(height, pieTop + 78), maxDiameter=52,
+                tag=tag, emptyText=emptyText, compact=True,
+                showLegend=False)
+        drawSharedBudgetPieLegend(
+            self.canvas, 12, pieTop + 80,
+            leftWidth - 24, max(0, height - pieTop - 82),
+            pieSets[0][1], percentage)
+        comparisonLeft = max(
+            leftWidth, self.canvas.bbox("projectPies")[2] + 12)
         nameFont = font.nametofont("TkDefaultFont", root=self.canvas)
         sourceWidths = [
             max(140, nameFont.measure(row[0]) + 16)
             for row in sourceBars]
         available = viewportWidth - comparisonLeft - 28
-        if sum(sourceWidths) > available: self.enableCompactX()
+        if percentage is None and sum(sourceWidths) > available:
+            self.enableCompactX()
         compact = self.compactX.get()
         bars = (
             sourceBars if compact

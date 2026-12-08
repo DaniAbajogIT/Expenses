@@ -93,9 +93,15 @@ def bindCategoryTableActions(self, conceptsListFrame):
     self.categoryMenu.add_command(label="Delete", command=self.deleteCategory)
     self.availableConcepts.bind("<Button-3>", self.showCategoryMenu)
     conceptsListScroll = ttk.Scrollbar(conceptsListFrame, orient="vertical", command=self.availableConcepts.yview)
-    self.availableConcepts.configure(yscrollcommand=conceptsListScroll.set)
+    conceptsHorizontalScroll = ttk.Scrollbar(
+        conceptsListFrame, orient="horizontal",
+        command=self.availableConcepts.xview)
+    self.availableConcepts.configure(
+        yscrollcommand=conceptsListScroll.set,
+        xscrollcommand=conceptsHorizontalScroll.set)
     self.availableConcepts.grid(row=0, column=0, sticky="nsew")
     conceptsListScroll.grid(row=0, column=1, sticky="ns")
+    conceptsHorizontalScroll.grid(row=1, column=0, sticky="ew")
     conceptsListFrame.rowconfigure(0, weight=1)
     conceptsListFrame.columnconfigure(0, weight=1)
 

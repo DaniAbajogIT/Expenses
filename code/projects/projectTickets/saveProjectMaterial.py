@@ -1,4 +1,7 @@
 from calculateMaterialBudget import calculateAutomaticBudget
+from projectTickets.loadProjectData import (
+    isProjectPhase, syncProjectPhaseBudgets,
+    syncProjectPhaseProgress)
 
 
 def saveMaterial(
@@ -45,9 +48,18 @@ def saveMaterial(
     if unit is None:
         unit = previous[7] if previous else ""
     unit = " ".join(str(unit).split())
+    phase = isProjectPhase(name)
+    if phase:
+        productId = None
+        clearProduct = True
+        totalUnits = ""
+        unit = "days"
     if productId is None and previous is not None and not clearProduct:
         productId = previous[4]
-    if productId is not None:
+    if phase:
+        budgetCents = 0
+        automaticBudget = 0
+    elif productId is not None:
         product = connection.execute(
             "SELECT unitPriceCents, magnitude FROM products WHERE id = ?",
             (productId,)).fetchone()
@@ -92,5 +104,7 @@ def saveMaterial(
                 (name, startDate, days, budgetCents, status, progress,
                  productId, totalUnits, unit, int(automaticBudget),
                  identifier, projectId))
+        syncProjectPhaseProgress(connection, projectId)
+        syncProjectPhaseBudgets(connection, projectId)
         updateProjectBudget(connection, projectId)
     return identifier

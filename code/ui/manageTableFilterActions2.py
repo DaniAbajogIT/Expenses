@@ -183,3 +183,4 @@ class TableFilterActions2Mixin:
         self.categoryColors = colors
         self.categoryColumn = column
         self.applyCategoryRowColors()
+        stripeRows(self.table)

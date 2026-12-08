@@ -44,6 +44,16 @@ def expenseCategoryTotals(movements, categories, categoryMerges=None,
     return [(month, totals[month]) for month in sorted(totals)], ordered
 
 
+def categorySpendingMonths(
+        selectedMonths, availableMonths, limit=3,
+        dateDescending=True):
+    available = sorted(set(availableMonths), reverse=dateDescending)
+    selected = sorted(
+        set(selectedMonths).intersection(available),
+        reverse=dateDescending)
+    return selected or available[:limit]
+
+
 def categoryLabel(category, categories):
     if category is not None: return category
     label = "Uncategorized"

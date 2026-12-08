@@ -48,6 +48,14 @@ class NavigateApplicationMixin(NavigateProjectTabsMixin, ManageApplicationTabMen
         except tk.TclError:
             return
         if tab != notebook.select(): return
+        if notebook is self.tabs and tab == str(self.ticketsFrame):
+            self.ticketsView.showAllMovementTickets()
+            return
+        if (notebook is self.monthlyTabs
+                and tab == str(self.catalogCharts["Tickets"])):
+            self.ticketsView.showAllMovementTickets()
+            self.tabs.select(self.ticketsFrame)
+            return
         if notebook is self.tabs and tab == str(self.monthlyFrame):
             self.monthlyTabs.select(self.expenseCategoryChart)
         elif notebook is self.monthlyTabs and tab == str(self.expenseCategoryChart):
@@ -62,7 +70,10 @@ class NavigateApplicationMixin(NavigateProjectTabsMixin, ManageApplicationTabMen
             workspace.activeApplicationTab = self.tabs.index(tab)
         for frame, view, chart in self.catalogChartViews:
             if tab != str(frame): continue
-            view.refresh()
+            if frame is self.ticketsFrame:
+                view.showAllMovementTickets()
+            else:
+                view.refresh()
             chart.refresh()
             self.monthlyTabs.select(chart)
             self.updateSummary()

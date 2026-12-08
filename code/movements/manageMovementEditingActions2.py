@@ -37,11 +37,18 @@ class ManageMovementEditingMixinActions2Mixin:
         try:
             cents = abs(parseBankAmount(editor.get()))
             with connection:
+                movement = connection.execute(
+                    "SELECT cents FROM movements WHERE id = ?",
+                    (identifier,)).fetchone()
+                if movement is None:
+                    raise ValueError("The movement no longer exists.")
                 cursor = connection.execute(
                     "UPDATE movements SET cents = ? WHERE id = ?",
                     (cents, identifier))
                 if cursor.rowcount != 1:
                     raise ValueError("The movement no longer exists.")
+                self.restoreSplitReduction(
+                    connection, identifier, movement[0], cents)
         except (ValueError, sqlite3.Error) as error:
             messagebox.showerror(
                 "Amount failed", f"Cannot save movement amount: {error}",
@@ -52,6 +59,50 @@ class ManageMovementEditingMixinActions2Mixin:
         self.movementAmountEdit = None
         if refresh: self.refresh()
         return True
+
+    def restoreSplitReduction(
+            self, connection, identifier, previousCents, newCents):
+        reduction = previousCents - newCents
+        if reduction <= 0: return
+        split = connection.execute(
+            "SELECT movementId FROM decomposition_created_movements "
+            "WHERE createdMovementId = ?", (identifier,)).fetchone()
+        if split is None: return
+        original = connection.execute(
+            "SELECT date, type, description, cents, account, "
+            "duplicateAccepted, originalConcept "
+            "FROM decomposition_original_movements WHERE movementId = ?",
+            (split[0],)).fetchone()
+        if original is None:
+            raise ValueError("The original split movement no longer exists.")
+        description = original[6] or original[2]
+        remainder = connection.execute(
+            "SELECT movement.id FROM decomposition_created_movements created "
+            "JOIN movements movement "
+            "ON movement.id = created.createdMovementId "
+            "LEFT JOIN decomposition_child_sources source "
+            "ON source.createdMovementId = created.createdMovementId "
+            "WHERE created.movementId = ? "
+            "AND created.createdMovementId != ? "
+            "AND source.createdMovementId IS NULL "
+            "AND movement.description = ? "
+            "ORDER BY created.createdMovementId DESC LIMIT 1",
+            (split[0], identifier, description)).fetchone()
+        if remainder is not None:
+            connection.execute(
+                "UPDATE movements SET cents = cents + ? WHERE id = ?",
+                (reduction, remainder[0]))
+            return
+        cursor = connection.execute(
+            "INSERT INTO movements "
+            "(date, type, description, cents, account, duplicateAccepted) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (original[0], original[1], description, reduction,
+             original[4], original[5]))
+        connection.execute(
+            "INSERT INTO decomposition_created_movements "
+            "(movementId, createdMovementId) VALUES (?, ?)",
+            (split[0], cursor.lastrowid))
 
     def cancelMovementAmountEdit(self, event=None):
         if self.movementAmountEdit is not None:

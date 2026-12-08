@@ -58,6 +58,19 @@ def buildCategoryControls(self):
     self.categoryOrderChoice.pack(side="left", padx=(12, 0))
     self.categoryOrderChoice.bind("<<ComboboxSelected>>", self.changeCategoryOrder)
     self.expenseCategoryChart.categoryOrderChoice.bind("<<ComboboxSelected>>", self.changeCategoryOrder)
+    self.categorySpendingMonths = 3
+    self.categorySpendingMonthCount = tk.StringVar(value="3")
+    ttk.Label(
+        categoryControls, text="Months shown:").pack(
+            side="left", padx=(12, 4))
+    self.categorySpendingMonthEntry = ttk.Entry(
+        categoryControls, textvariable=self.categorySpendingMonthCount,
+        width=4)
+    self.categorySpendingMonthEntry.pack(side="left")
+    self.categorySpendingMonthEntry.bind(
+        "<Return>", self.changeCategorySpendingMonthCount)
+    self.categorySpendingMonthEntry.bind(
+        "<FocusOut>", self.changeCategorySpendingMonthCount)
     self.draggedCategory = None
     self.dragCategoryMoved = False
     return categoryControls

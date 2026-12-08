@@ -296,6 +296,21 @@ class TestCatalogCharts(unittest.TestCase):
             app.catalogCharts["Products"].productRows,
             [("Tile", 250)])
 
+    def testTicketsTabAlwaysShowsAllTickets(self):
+        app = Application(self.root, self.connection)
+        app.tabs.select(app.ticketsFrame)
+        self.root.update()
+        app.ticketsView.selectTicketRecord(self.firstTicket)
+        self.assertFalse(app.ticketsView.ticketAllMovements)
+        app.tabs.select(app.productsFrame)
+        self.root.update()
+        app.tabs.select(app.ticketsFrame)
+        self.root.update()
+        self.assertTrue(app.ticketsView.ticketAllMovements)
+        self.assertCountEqual(
+            app.ticketsView.scopeTicketIds,
+            [self.firstTicket, self.secondTicket])
+
     def testTicketsChartFollowsVisibleAndSelectedItems(self):
         emptyTicket = ensureTicket(self.connection, None)
         app = Application(self.root, self.connection)

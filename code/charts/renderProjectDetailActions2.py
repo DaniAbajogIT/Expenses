@@ -23,11 +23,12 @@ from renderProjectChartActions2 import ProjectChartViewActions2Mixin
 class ProjectDetailChartViewActions2Mixin:
     def drawMaterials(self, x, y, width, height, bars=None, compact=None):
         self.canvas.create_text(
-            x, y, text="Materials", anchor="nw",
+            x, y, text=(
+                "Phases" if self.showPhases.get() else "Materials"),
+            anchor="nw",
             font=("TkDefaultFont", 10, "bold"))
         if bars is None:
-            bars = groupProjectBars(
-                self.materialRows, self.groupingPercentage())
+            bars = list(self.materialRows)
         if not bars:
             self.canvas.create_text(
                 x + width // 2, y + height // 2,
@@ -46,7 +47,9 @@ class ProjectDetailChartViewActions2Mixin:
         top = y + 24 + (amountHeight + 4 if compact else 0)
         nameHeight = min((height + 41) * 0.3,
                          max((amountFont.measure(row[0]) for row in bars), default=0))
-        bottom = max(top + 20, y + height - (nameHeight if compact else 25))
+        bottom = max(
+            top + 20,
+            y + height - (nameHeight if compact else 42))
         groupWidth = width / len(bars)
         barWidth = min(28, max(8, groupWidth / 5))
         for index, (name, budget, spent, progress, identifier) in enumerate(bars):
@@ -91,7 +94,10 @@ class ProjectDetailChartViewActions2Mixin:
                         outline="#b42318", width=2,
                         tags=("materialOver", itemTag))
             if compact:
-                drawCompactName(self, center, bottom, name, "", "material", height + 41, itemTag)
+                drawCompactName(
+                    self, center, bottom, name,
+                    "",
+                    "material", height + 41, itemTag)
             else:
                 self.canvas.create_text(
                     center, bottom + 4, text=name,

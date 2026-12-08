@@ -23,6 +23,7 @@ import getLastDatabase
 import rememberDatabase
 from Expenses import Application, start
 from acceptDuplicates import acceptDuplicates
+from calculateExpenseSupercategories import fullMonthIncomeByMonth
 from calculateSummary import calculateSummary
 from createChartControls import createTabToolbar
 from categoryReference import (
@@ -437,10 +438,20 @@ class TestImportWindows(unittest.TestCase):
             ("#2468AC",))
         self.assertEqual(loadCategoryReference(connection=self.connection),
                          [("Works", "Shelves")])
-        self.assertEqual(
-            self.connection.execute(
-                "SELECT color FROM concepts WHERE name = 'Works'").fetchone(),
-            ("#2468AC",))
+
+    def testCategoryColorsAllowPartiallyBuiltApplication(self):
+        app = Application(self.root, self.connection)
+        tableFilter = app.tableFilter
+        del app.tableFilter
+        del app.duplicatesTable
+        del app.conceptsFilter
+        del app.availableConceptsFilter
+        app.applyCategoryRowColors()
+        tableFilter.setCategoryRowColors = Mock()
+        app.tableFilter = tableFilter
+        app.applyCategoryRowColors()
+        tableFilter.setCategoryRowColors.assert_called_once_with(
+            app.categoryColors, "category")
 
     def testImportCategoryColorsOnlyUpdatesActiveDatabase(self):
         app = Application(self.root, self.connection, multiDatabase=True)
@@ -1471,7 +1482,9 @@ class TestImportWindows(unittest.TestCase):
         self.assertEqual(self.connection.execute(
             "SELECT cents FROM category_budgets WHERE category = 'COMIDA' AND budgetPeriodId = ?",
             (periodId,)).fetchone(), (1234,))
-        self.assertTrue(table.heading(f"budget{periodId}", "text").startswith("Household (2020-01-01 - 2026-06-30)"))
+        self.assertTrue(table.heading(
+            f"budget{periodId}", "text").startswith(
+                "Budget Household (2020-01-01 - 2026-06-30)"))
         with patch("Expenses.messagebox.askyesno", return_value=False) as warning:
             self.assertFalse(app.saveBudgetPeriod("2020-01-01", "2027-01-01", name="Household", periodId=periodId))
         warning.assert_called_once()
@@ -1818,6 +1831,24 @@ class TestImportWindows(unittest.TestCase):
         self.root.update()
         chart.showBudgetOption.invoke()
         self.root.update()
+        self.assertEqual(
+            chart.budgetSummary.get(),
+            "30,00 € / 30,00 € (budget)")
+        originalBudgetLimits = chart.budgetLimits
+        chart.budgetLimits = {
+            ("2024-01", "COMIDA"): Fraction(2501, 2),
+            ("2024-01", "ALQUILER"): Fraction(501, 2)}
+        chart.drawChart()
+        self.assertEqual(
+            chart.budgetSummary.get(),
+            "30,00 € / 15,01 € (budget)")
+        chart.budgetLimits = originalBudgetLimits
+        chart.drawChart()
+        self.assertEqual(
+            [chart.chart.itemcget(item, "text")
+             for item in chart.chart.find_withtag(
+                 "budget-percentage")],
+            ["100%"])
         bars = {chart.barDetails[item][3]: item for item in chart.chart.find_withtag("category-bar")}
         outlines = {chart.barDetails[item][3]: item for item in chart.chart.find_withtag("budget-outline")}
         self.assertEqual(set(outlines), {"COMIDA", "ALQUILER"})
@@ -2182,6 +2213,46 @@ class TestImportWindows(unittest.TestCase):
         with patch("Expenses.messagebox.showerror"):
             self.assertFalse(app.saveBudgetPeriod("2026-12-31", "2026-01-01"))
 
+    def testCategoryBudgetColumnsAndVisibleMonthCount(self):
+        for month in range(1, 5):
+            saveMovement(
+                self.connection, f"2024-{month:02d}-15",
+                "Gasto", "Budget month", str(month * 10))
+        self.connection.execute(
+            "UPDATE concept_categories SET category = 'COMIDA' "
+            "WHERE description = 'Budget month'")
+        app = Application(self.root, self.connection)
+        app.periodStart.set("2024-01-01")
+        app.periodEnd.set("2024-04-30")
+        app.applyPeriod()
+        self.assertTrue(app.saveBudgetPeriod(
+            "2026-01-01", "2026-12-31"))
+        latest = self.connection.execute(
+            "SELECT id FROM category_budget_periods "
+            "ORDER BY startDate DESC LIMIT 1").fetchone()[0]
+        displayColumns = tuple(app.availableConcepts["displaycolumns"])
+        self.assertEqual(
+            displayColumns[:2], ("name", f"budget{latest}"),
+            tuple(app.availableConcepts["columns"]))
+        spendingColumns = [
+            column for column in displayColumns
+            if column.startswith("spent")]
+        self.assertEqual(len(spendingColumns), 3)
+        self.assertEqual(displayColumns[-2:], ("mean", "total"))
+        app.categorySpendingMonthCount.set("2")
+        self.assertTrue(app.changeCategorySpendingMonthCount())
+        self.assertEqual(
+            len([
+                column
+                for column in app.availableConcepts["displaycolumns"]
+                if column.startswith("spent")]),
+            2)
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT value FROM app_settings "
+                "WHERE key = 'view_categorySpendingMonths'").fetchone(),
+            ("2",))
+
     def testConceptCategoriesAreUniqueAndPersist(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "categories.sqlite3"
@@ -2489,6 +2560,10 @@ class TestImportWindows(unittest.TestCase):
                          ["Month", "Profit", "Income", "Expenses"])
         app.monthlyTable.categoriesOption.invoke()
         self.assertEqual(app.expenseCategoryChart.categories, ["Food", "Housing", None])
+        self.assertTrue(
+            app.availableConcepts.heading(
+                "spent202401", "text").startswith(
+                    "January · 15,00 €"))
         with patch("Expenses.colorchooser.askcolor", return_value=((1, 2, 3), "#2468ac")):
             app.editGeneralChartColor("income")
         self.assertEqual(self.connection.execute(
@@ -2567,6 +2642,75 @@ class TestImportWindows(unittest.TestCase):
             app.editLegendCategoryName("Food")
         self.assertEqual(self.connection.execute(
             "SELECT category FROM concept_categories WHERE description = 'Coffee'").fetchone(), ("Nutrition",))
+
+    def testApplyAllColorsToSelectedViewGroups(self):
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO concepts (name) VALUES (?)", ("Test",))
+        app = Application(self.root, self.connection)
+        categoryColors = dict(app.categoryColors)
+        self.assertTrue(app.applyAllColors(
+            "#123456", True, True))
+        self.assertEqual(self.connection.execute(
+            "SELECT color FROM concepts WHERE name = 'Test'").fetchone(),
+            (categoryColors["Test"],))
+        self.assertEqual(app.monthlyChart.legendColors, {
+            "income": "#399a64",
+            "expenses": "#d45d5d",
+            "profit": "#4875c1"})
+        self.assertEqual(self.connection.execute(
+            "SELECT value FROM app_settings "
+            "WHERE key = 'table_tab_color_movements'").fetchone(),
+            ("#123456",))
+        app.changeColorMode("none")
+        self.assertEqual(self.connection.execute(
+            "SELECT value FROM app_settings "
+            "WHERE key = 'table_tab_color_movements'").fetchone(),
+            ("#123456",))
+        self.assertEqual(app.categoryColors, categoryColors)
+        self.assertEqual(app.monthlyChart.legendColors, {
+            "income": "#399a64",
+            "expenses": "#d45d5d",
+            "profit": "#4875c1"})
+        self.assertTrue(
+            app.tableFilter.table._noCategoryColors)
+        self.assertTrue(
+            app.tableFilter.table._noColorBackground)
+        app.changeColorMode("user")
+        self.assertEqual(app.categoryColors, categoryColors)
+        self.assertFalse(
+            app.tableFilter.table._noCategoryColors)
+        self.assertFalse(
+            app.tableFilter.table._noColorBackground)
+        self.assertTrue(app.applyAllColors(
+            "#FFFFFF", True, True))
+        self.assertEqual(app.categoryColors, categoryColors)
+        self.assertTrue(app.applyDefaultColors(True, True))
+        self.assertEqual(app.categoryColors, categoryColors)
+        self.assertEqual(app.monthlyChart.legendColors, {
+            "income": "#399a64",
+            "expenses": "#d45d5d",
+            "profit": "#4875c1"})
+        self.assertEqual(self.connection.execute(
+            "SELECT value FROM app_settings "
+            "WHERE key = 'table_tab_color_movements'").fetchone(),
+            ("default-none",))
+        self.assertTrue(app.applyNoColors(True, True))
+        self.assertEqual(app.categoryColors, categoryColors)
+        self.assertEqual(self.connection.execute(
+            "SELECT value FROM app_settings "
+            "WHERE key = 'table_tab_color_budgets'").fetchone(),
+            ("none",))
+        self.assertIsNone(app.noColorTabMarkerColor("movements"))
+        self.assertEqual(
+            app.noColorTabMarkerColor("projects"),
+            app.noColorTabMarkerColor("project_1"))
+        self.assertEqual(
+            app.noColorTabMarkerColor("tickets"),
+            app.noColorTabMarkerColor("products"))
+        self.assertEqual(
+            app.noColorTabMarkerColor("tickets"),
+            app.noColorTabMarkerColor("suppliers"))
 
     def testStackedCategoryLabelsAndFixedAxis(self):
         app = Application(self.root, self.connection)
@@ -3789,6 +3933,17 @@ class TestImportWindows(unittest.TestCase):
         self.assertEqual(
             app.monthlyTabs.tab(app.projectChart, "text"), "Projects")
 
+    def testProjectSummaryShowsRemainingBelowSpent(self):
+        projectId = saveProject(self.connection, "Floor", "2000")
+        saveProject(self.connection, "Kitchen", "500")
+        app = Application(self.root, self.connection)
+        app.projectBudgets.refresh()
+        self.assertTrue(app.projectBudgets.table.exists(str(projectId)))
+        self.assertIn(
+            " | Spent: 0,00 € | Remaining: 0,00 € | New row",
+            app.projectBudgets.summary.get())
+        self.assertFalse(hasattr(app.projectChart, "summary"))
+
     def testApplicationOpensProjectTabsFromProjectsMenu(self):
         roofId = saveProject(self.connection, "Roof")
         saveProject(self.connection, "Kitchen")
@@ -4458,6 +4613,13 @@ class TestImportWindows(unittest.TestCase):
             self.root, self.connection, lambda: None, openProject)
         self.assertEqual(
             view.rows[0][1:5], (100000, 25000, 50000, 50))
+        with patch.object(
+                view.canvas, "winfo_width", return_value=800), patch.object(
+                view.canvas, "winfo_height", return_value=600):
+            view.draw()
+        self.assertTrue(view.canvas.find_withtag("budgetPieSlice"))
+        self.assertTrue(view.canvas.find_withtag("spentPieSlice"))
+        self.assertTrue(view.canvas.find_withtag("progressPieSlice"))
         self.assertGreaterEqual(
             float(view.canvas.cget(
                 "scrollregion").split()[2]),
@@ -4467,8 +4629,7 @@ class TestImportWindows(unittest.TestCase):
             (100000, 25000, 100000))
         self.assertAlmostEqual(
             view.overviewMetrics[3], 50.0)
-        self.assertIn("Spent:", view.summary.get())
-        self.assertNotIn("Wasted:", view.summary.get())
+        self.assertFalse(hasattr(view, "summary"))
         finishedId = saveProject(
             self.connection, "Finished", "500", "Done")
         saveBudgetStep(
@@ -4651,6 +4812,11 @@ class TestImportWindows(unittest.TestCase):
                 self.assertLess(chart.canvas.bbox("budgetPie")[2], chart.canvas.bbox(barTag)[0])
                 self.assertEqual(float(chart.canvas.cget("scrollregion").split()[3]), 220)
                 self.assertFalse(chart.canvas.cget("yscrollcommand"))
+                if chart is overview:
+                    pieTops = [
+                        chart.canvas.bbox(tag)[1]
+                        for tag in ("budgetPie", "spentPie", "progressPie")]
+                    self.assertEqual(len(set(pieTops)), 1)
             chart.destroy()
 
     def testProjectChartsShareStackedStateWhenTabsOpenAndClose(self):
@@ -8094,6 +8260,46 @@ class TestImportWindows(unittest.TestCase):
         self.assertEqual(app.monthlyTable.groupCount, 3)
         self.assertEqual(app.monthlyTable.groupCountText.get(), "3")
 
+    def testBudgetTableShowsTypeAndLatestMonthsInitially(self):
+        for month in ("2024-01", "2024-02", "2024-03", "2024-04"):
+            saveMovement(
+                self.connection, f"{month}-05",
+                "Gasto", "Shop", "1")
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO concepts (name, categoryType) "
+                "VALUES ('Food', 'Fix')")
+            self.connection.execute(
+                "UPDATE concept_categories SET category = 'Food' "
+                "WHERE description = 'Shop'")
+            period = self.connection.execute(
+                "SELECT id FROM category_budget_periods").fetchone()[0]
+            self.connection.execute(
+                "INSERT INTO category_budgets "
+                "(category, budgetPeriodId, cents) "
+                "VALUES ('Food', ?, 218000)",
+                (period,))
+        app = Application(self.root, self.connection)
+        app.setRecentPeriod(0)
+        self.assertEqual(
+            app.availableConcepts["columns"][:2],
+            ("name", "type"))
+        self.assertEqual(
+            [column for column in app.availableConcepts["columns"]
+             if column.startswith("spent")],
+            ["spent202404", "spent202403", "spent202402"])
+        category = next(
+            item for item in app.availableConcepts.get_children()
+            if app.availableConcepts.set(item, "name") == "Food")
+        self.assertEqual(
+            app.availableConcepts.set(category, f"budget{period}"),
+            "2180,00 €")
+        self.assertEqual(
+            app.availableConcepts.set(category, "spent202404"),
+            "1,00 €")
+        self.assertEqual(
+            app.availableConcepts.set(category, "type"), "Fix")
+
     def testDynamicGroupsDaysAndCategoriesWithScopedDetails(self):
         for day, description, amount in (
                 ("2024-01-29", "Shop", "5"),
@@ -8284,6 +8490,7 @@ class TestImportWindows(unittest.TestCase):
 
     def testTableVisualizationSettings(self):
         saveMovement(self.connection, "2024-01-01", "Gasto", "Coffee", "1")
+        saveMovement(self.connection, "2024-01-02", "Gasto", "Coffee", "2")
         self.connection.execute("INSERT INTO concepts (name, color) VALUES ('Food', '#2468ac')")
         self.connection.execute("UPDATE concept_categories SET category = 'Food' WHERE description = 'Coffee'")
         app = Application(self.root, self.connection)
@@ -8305,11 +8512,15 @@ class TestImportWindows(unittest.TestCase):
         app.tableBorders.set(False)
         app.tableAutoFitColumns.set("off")
         app.changeTableVisualization()
-        self.assertFalse(any(tag.startswith("__stripe") for tag in app.table.item(item, "tags")))
+        app.applyCategoryRowColors()
+        self.assertTrue(
+            any(tag.startswith("__stripe")
+                for tag in app.table.item(
+                    app.table.get_children()[1], "tags")))
         stored = dict(self.connection.execute(
             "SELECT substr(key, 14), value FROM app_settings WHERE key LIKE 'table_visual_%'"))
         self.assertEqual(stored, {
-            "alternateRows": "0", "categoryText": "1", "categoryCells": "1",
+            "alternateRows": "1", "categoryText": "1", "categoryCells": "1",
             "borders": "0", "autoFitColumns": "off",
         })
 
@@ -8591,6 +8802,10 @@ class TestImportWindows(unittest.TestCase):
         self.root.deiconify()
         self.root.update()
         app.monthlyTable.budgetHighlights.draw()
+        self.assertEqual(
+            app.monthlyTable.budgetCellDetails(
+                row, columns["Fix"]),
+            (6000, 5000))
         self.assertTrue(
             app.monthlyTable.budgetHighlights.cells[
                 (row, columns["Fix"])].winfo_ismapped())
@@ -8616,7 +8831,9 @@ class TestImportWindows(unittest.TestCase):
             "2026-01\nFix: 60% (60 €)"
             "\nVariable: 20% (20 €)"
             "\nSaved: 20% (20 €)"
-            "\nTotal: 100%\nIdeal total: 100%")
+            "\nIncome: 100,00 €"
+            "\nExpenses: 80,00 €"
+            "\nSaved: 20,00 €")
         chart.rows = [
             ("2026-02", {"Rent": 12000})]
         chart.monthIncome["2026-02"] = 10000
@@ -8644,6 +8861,20 @@ class TestImportWindows(unittest.TestCase):
             self.assertEqual(
                 chart.chartAmountText(
                     100, "2026-02", "Fix"), "100%")
+
+    def testCurrentMonthUsesCompletedIncomeAverage(self):
+        rows = [
+            ("2026-10", 10000, 4000),
+            ("2026-11", 14000, 5000),
+            ("2026-12", 7000, 23000)]
+        incomeByMonth = fullMonthIncomeByMonth(
+            rows, today=date(2026, 12, 8))
+        self.assertEqual(incomeByMonth, {
+            "2026-10": 10000,
+            "2026-11": 14000,
+            "2026-12": 12000})
+        self.assertIsInstance(incomeByMonth["2026-12"], int)
+        self.assertEqual(formatAmount(incomeByMonth["2026-12"]), "120,00 €")
 
     def testMonthlySummaryEmptyAndInvalidDates(self):
         self.assertEqual(monthlyTotals([]), [])
@@ -9752,6 +9983,58 @@ class TestImportWindows(unittest.TestCase):
             app.deleteOneMovement(1)
         self.assertEqual(self.connection.execute(
             "SELECT COUNT(*) FROM movements").fetchone(), (0,))
+
+    def testReducedSplitAmountReturnsToExistingRemainder(self):
+        saveMovement(
+            self.connection, "2024-01-01", "Gasto", "Community payment", "100")
+        view = MovementDecompositionView(
+            self.root, self.connection, lambda: None, initialMovement=1)
+        view.defaultFactor.set("1")
+        view.preview([
+            (1, "2024-01-10", "Gasto", "Water", 6000, "shared"),
+        ])
+        with patch("showMovementDecomposition.messagebox.askyesno",
+                   return_value=True):
+            view.apply()
+        app = Application(self.root, self.connection)
+        identifier = self.connection.execute(
+            "SELECT id FROM movements WHERE description = 'Water'").fetchone()[0]
+        editor = Mock()
+        editor.get.return_value = "50"
+        app.movementAmountEdit = (
+            editor, None, identifier, None, self.connection)
+        self.assertTrue(app.finishMovementAmountEdit(refresh=False))
+        self.assertEqual(
+            sorted(self.connection.execute(
+                "SELECT description, cents FROM movements").fetchall()),
+            [("Community payment", 5000), ("Water", 5000)])
+
+    def testReducedCompleteSplitRecreatesOriginalAmount(self):
+        saveMovement(
+            self.connection, "2024-01-01", "Gasto", "Community payment", "100")
+        view = MovementDecompositionView(
+            self.root, self.connection, lambda: None, initialMovement=1)
+        with patch("showMovementDecomposition.simpledialog.askinteger",
+                   return_value=2):
+            view.addManualSplits()
+        with patch("showMovementDecomposition.messagebox.askyesno",
+                   return_value=True):
+            view.apply()
+        app = Application(self.root, self.connection)
+        identifier = self.connection.execute(
+            "SELECT id FROM movements "
+            "WHERE description = 'Community payment 1'").fetchone()[0]
+        editor = Mock()
+        editor.get.return_value = "40"
+        app.movementAmountEdit = (
+            editor, None, identifier, None, self.connection)
+        self.assertTrue(app.finishMovementAmountEdit(refresh=False))
+        self.assertEqual(
+            sorted(self.connection.execute(
+                "SELECT description, cents FROM movements").fetchall()),
+            [("Community payment", 1000),
+             ("Community payment 1", 4000),
+             ("Community payment 2", 5000)])
 
     def testDatabaseMergeAddsAllMovementsAndCategories(self):
         particular = [

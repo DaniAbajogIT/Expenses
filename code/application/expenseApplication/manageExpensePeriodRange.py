@@ -142,12 +142,20 @@ class ManageExpensePeriodRangeMixin:
             + last.month - first.month + 1)
 
     def allMovementDateRange(self):
+        if getattr(
+                self, "movementDateRangeSource", None
+        ) is self.allMovements:
+            return self.movementDateRange
         dates = []
         for movement in self.allMovements:
             try: dates.append(date.fromisoformat(validateDate(movement[1])))
             except ValueError: continue
-        if not dates: return "", ""
-        return min(dates).isoformat(), max(dates).isoformat()
+        result = (
+            (min(dates).isoformat(), max(dates).isoformat())
+            if dates else ("", ""))
+        self.movementDateRangeSource = self.allMovements
+        self.movementDateRange = result
+        return result
 
     def applyRecentMonths(self, event=None):
         text = self.periodMonths.get().strip()

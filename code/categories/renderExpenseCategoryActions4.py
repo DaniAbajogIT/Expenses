@@ -57,6 +57,7 @@ class ExpenseCategoryChartActions4Mixin(RenderExpenseCategoryRowsMixin):
         cheese = self.mode.get() == "cheese"
         stacked = self.mode.get() == "stacked"
         if cheese:
+            self.budgetSummary.set("")
             return self.drawCheeseChart(
                 rows, categories)
         axisFont = font.nametofont("TkDefaultFont", root=self.chart)
@@ -98,7 +99,8 @@ class ExpenseCategoryChartActions4Mixin(RenderExpenseCategoryRowsMixin):
                     cumulative += values.get(category, 0)
                     samples.append(cumulative)
         budgetMaximum = 0
-        if self.showBudget.get():
+        if (self.showBudget.get()
+                and not self.supercategoryMode.get()):
             for month, values in axisRows:
                 cumulative = 0
                 for _, category in segments[month]:
@@ -145,7 +147,7 @@ class ExpenseCategoryChartActions4Mixin(RenderExpenseCategoryRowsMixin):
         if not rows:
             self.chart.create_text(width // 2, height // 2, text=self.error or "No expenses.", width=max(width - 20, 1))
             return
-        top, bottom = 12, height - 44
+        top, bottom = 28, height - 44
         steps = max(1, min(4, (bottom - top) // 22))
         for step in range(steps + 1):
             y = bottom - (bottom - top) * step / steps
@@ -166,6 +168,32 @@ class ExpenseCategoryChartActions4Mixin(RenderExpenseCategoryRowsMixin):
                               * step / steps))),
                 anchor="e", tags=tags)
         groupWidth = self.chartGroupWidth
+        budgetSummaries = {}
+        if self.showBudget.get():
+            for month, values in rows:
+                orderedCategories = [
+                    category for _, category in segments[month]]
+                spent = sum(
+                    values.get(category, 0)
+                    for category in orderedCategories
+                    if category != "Saved")
+                budget = sum(
+                    self.categoryBudget(month, category) or 0
+                    for category in orderedCategories
+                    if category != "Saved")
+                budgetSummaries[month] = (
+                    spent, budget,
+                    round(spent * 100 / budget)
+                    if budget else None)
+            totalSpent = sum(
+                spent for spent, _, _ in budgetSummaries.values())
+            totalBudget = sum(
+                budget for _, budget, _ in budgetSummaries.values())
+            self.budgetSummary.set(
+                f"{formatAmount(totalSpent)} / "
+                f"{formatAmount(round(totalBudget))} (budget)")
+        else:
+            self.budgetSummary.set("")
         if not stacked:
             for index in range(1, len(rows)):
                 self.chart.create_line(
@@ -174,7 +202,7 @@ class ExpenseCategoryChartActions4Mixin(RenderExpenseCategoryRowsMixin):
                     fill="#dddddd", width=2, tags=("month-separator",))
         self.drawExpenseCategoryRows(
             rows, categories, segments, stacked, barWidth, slotWidth,
-            groupWidth, top, bottom, maximum, minimum)
+            groupWidth, top, bottom, maximum, minimum, budgetSummaries)
 
 
     def color(self, category, index):

@@ -3,7 +3,8 @@ from tkinter import messagebox
 
 from formatAmount import formatAmount
 from movementItems import loadTicketItemsByIds
-from projectTickets.loadProjectData import materialRows, projectObjects
+from projectTickets.loadProjectData import (
+    isProjectPhase, materialRows, projectObjects)
 
 
 def getTicketBudgetOverruns(connection, ticketIds, items, autoAssignMaterial=False):
@@ -11,7 +12,7 @@ def getTicketBudgetOverruns(connection, ticketIds, items, autoAssignMaterial=Fal
     oldItems = loadTicketItemsByIds(connection, ticketIds)
     projects = {project.identifier: project for project in projectObjects(connection)}
     materials = {
-        projectId: sorted(materialRows(connection, projectId), key=lambda material: material.identifier)
+        projectId: materialRows(connection, projectId)
         for projectId in projects}
     materialById = {
         material.identifier: material
@@ -22,6 +23,18 @@ def getTicketBudgetOverruns(connection, ticketIds, items, autoAssignMaterial=Fal
     projectDelta = defaultdict(int)
     budgetDelta = defaultdict(int)
     materialDelta = defaultdict(int)
+
+    def phaseChildren(projectMaterials, phaseId):
+        found = False
+        children = []
+        for candidate in projectMaterials:
+            if candidate.identifier == phaseId:
+                found = True
+                continue
+            if not found: continue
+            if isProjectPhase(candidate.name): break
+            children.append(candidate)
+        return children
 
     def applyItem(item, sign, assign):
         projectId = item.projectId
@@ -40,14 +53,38 @@ def getTicketBudgetOverruns(connection, ticketIds, items, autoAssignMaterial=Fal
             if productId and len(matches) == 1: material = matches[0]
         cents = item.totalCents()
         projectDelta[projectId] += sign * cents
-        if material is not None:
+        if material is not None and isProjectPhase(material.name):
+            allocations = [
+                (candidate, cents)
+                for candidate in
+                phaseChildren(projectMaterials, material.identifier)]
+            if allocations:
+                quotient, remainder = divmod(
+                    abs(cents), len(allocations))
+                direction = -1 if cents < 0 else 1
+                allocations = [
+                    (candidate, direction * (
+                        quotient + (index < remainder)))
+                    for index, (candidate, _) in
+                    enumerate(allocations)]
+        elif material is not None:
             allocations = [(material, cents)]
         elif projectMaterials:
-            quotient, remainder = divmod(abs(cents), len(projectMaterials))
-            direction = -1 if cents < 0 else 1
-            allocations = [
-                (candidate, direction * (quotient + (index < remainder)))
-                for index, candidate in enumerate(projectMaterials)]
+            allocationMaterials = [
+                candidate for candidate in projectMaterials
+                if not isProjectPhase(candidate.name)]
+            if allocationMaterials:
+                quotient, remainder = divmod(
+                    abs(cents), len(allocationMaterials))
+                direction = -1 if cents < 0 else 1
+                allocations = [
+                    (candidate, direction * (
+                        quotient + (index < remainder)))
+                    for index, candidate in enumerate(
+                        allocationMaterials)]
+            else:
+                budgetDelta[projectId] += sign * cents
+                allocations = []
         else:
             budgetDelta[projectId] += sign * cents
             allocations = []
@@ -83,7 +120,12 @@ def getTicketBudgetOverruns(connection, ticketIds, items, autoAssignMaterial=Fal
         if max(0, spent - budget) > max(0, project.spentCents - project.estimatedCents):
             overruns.append((f"Project {project.name}", spent, budget))
         for material in materials[projectId]:
-            delta = materialDelta[material.identifier]
+            delta = (
+                sum(materialDelta[child.identifier]
+                    for child in phaseChildren(
+                        materials[projectId], material.identifier))
+                if isProjectPhase(material.name)
+                else materialDelta[material.identifier])
             spent = material.spentCents + delta
             budget = material.budgetCents + (delta if material.identifier in automatic else 0)
             if max(0, spent - budget) > max(0, material.spentCents - material.budgetCents):

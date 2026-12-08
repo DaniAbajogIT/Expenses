@@ -40,7 +40,9 @@ class TableFilterActions3Mixin:
                          if not tag.startswith("__category_row_") and not tag.startswith("__stripe"))
             category = str(self.table.set(item, self.categoryColumn)).strip()
             color = self.categoryColors.get(category)
-            if color and (useText or useCell):
+            noCategoryColors = getattr(
+                self.table, "_noCategoryColors", False)
+            if color and (useText or useCell) and not noCategoryColors:
                 tag = f"__category_row_{int(useCell)}_{color[1:]}"
                 background = color if useCell else ""
                 foreground = "white" if useCell else color

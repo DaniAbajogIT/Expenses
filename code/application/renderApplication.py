@@ -2,6 +2,7 @@ from datetime import date
 
 from calculateSummary import calculateSummary
 from calculateCategoryBudgets import calculateCategoryBudgets
+from calculateExpenseSupercategories import fullMonthIncomeByMonth
 from formatAmount import formatAmount
 from getAcceptedDuplicates import getAcceptedDuplicates
 from groupDynamicPeriods import groupDynamicPeriods

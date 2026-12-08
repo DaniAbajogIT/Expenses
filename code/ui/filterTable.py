@@ -131,12 +131,13 @@ def stripeRows(table):
     VISUALIZED_TABLES.add(table)
     if not hasattr(table, "_columnLines"):
         table._columnLines = ColumnLines(table)
-        table.tag_configure("__stripe_f2f6fa", background="#f2f6fa")
+        table.tag_configure("__stripe_e5edf4", background="#e5edf4")
         for background in ("#fbe1e1", "#ddf3dd", "#fff2d6", "white"):
             rgb = table.winfo_rgb(background)
-            color = "#{:02x}{:02x}{:02x}".format(*(int(value / 257 * 0.95) for value in rgb))
+            color = "#{:02x}{:02x}{:02x}".format(
+                *(int(value / 257 * 0.9) for value in rgb))
             table.tag_configure(f"__stripe_{color[1:]}", background=color)
-    alternateRows = getTableVisualization(table)["alternateRows"]
+    alternateRows = True
     styleName = table.cget("style")
     defaultBackground = ttk.Style(table).lookup(styleName, "background") if alternateRows and styleName else ""
     backgrounds, stripeColors, configured = {}, {}, set()
@@ -155,7 +156,8 @@ def stripeRows(table):
             if background not in stripeColors:
                 rgb = table.winfo_rgb(background) if background else None
                 stripeColors[background] = ("#{:02x}{:02x}{:02x}".format(
-                    *(int(value / 257 * 0.95) for value in rgb)) if rgb else "#f2f6fa")
+                    *(int(value / 257 * 0.9) for value in rgb))
+                    if rgb else "#e5edf4")
             color = stripeColors[background]
             stripe = f"__stripe_{color[1:]}"
             if stripe not in configured:

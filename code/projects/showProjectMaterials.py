@@ -18,6 +18,7 @@ from projectTickets.navigateTableCells import (
     nextEditableCell, revealTableCell)
 from projectTickets.showProgressCells import (
     clearProgressCells, createProgressCell, drawProgressCells)
+from projectTickets.loadProjectData import isProjectPhase
 from bindClassMixins import bindClassMixins
 from editProjectMaterials import EditProjectMaterialsMixin
 from deleteProjectMaterials import DeleteProjectMaterialsMixin
@@ -52,7 +53,7 @@ class ProjectMaterialsView(EditProjectMaterialsMixin, DeleteProjectMaterialsMixi
         self.summary = tk.StringVar()
         ttk.Label(controls, textvariable=self.summary).pack(side="left", padx=(12, 0))
         self.table = ttk.Treeview(self, columns=("material", "budget", "quantity", "unitPrice", "units", "wasted", "remaining", "spentPercent", "progress", "lines"), show="headings", selectmode="extended")
-        for column, title, width in (("material", "Material / Product", 220), ("budget", "Budget", 105), ("quantity", "Quantity", 85), ("unitPrice", "Price / unit", 95), ("units", "Units", 75), ("wasted", "Spent", 105), ("remaining", "Remaining", 105), ("spentPercent", "% Spent", 80), ("progress", "Progress", 85), ("lines", "Items", 60)):
+        for column, title, width in (("material", "Phase / Material / Product", 220), ("budget", "Budget", 105), ("quantity", "Quantity", 85), ("unitPrice", "Price / unit", 95), ("units", "Units", 75), ("wasted", "Spent", 105), ("remaining", "Remaining", 105), ("spentPercent", "% Spent", 80), ("progress", "Progress", 85), ("lines", "Items", 60)):
             self.table.heading(column, text=title)
             self.table.column(column, width=width, anchor="e" if column in ("quantity", "unitPrice", "budget", "wasted", "remaining", "spentPercent", "progress", "lines") else "w")
         self.table.pack(fill="both", expand=True)
@@ -112,12 +113,17 @@ class ProjectMaterialsView(EditProjectMaterialsMixin, DeleteProjectMaterialsMixi
                     unitPrice = round(material.budgetCents / quantity) if quantity else 0
                 except ValueError:
                     unitPrice = 0
-            values = (material.name, formatAmount(material.budgetCents), material.totalUnits, formatAmount(unitPrice), material.magnitude, formatAmount(material.spentCents), formatAmount(material.remainingCents), f"{material.spentCents * 100 / material.budgetCents:.1f}%" if material.budgetCents else "0%", f"{material.progress}%", material.itemCount)
+            quantity = material.days if isProjectPhase(material.name) else material.totalUnits
+            unit = "days" if isProjectPhase(material.name) else material.magnitude
+            values = (material.name, formatAmount(material.budgetCents), quantity, formatAmount(unitPrice), unit, formatAmount(material.spentCents), formatAmount(material.remainingCents), f"{material.spentCents * 100 / material.budgetCents:.1f}%" if material.budgetCents else "0%", f"{material.progress}%", material.itemCount)
             self.table.insert("", "end", iid=str(material.identifier), values=values, tags=("over",) if material.spentCents > material.budgetCents else ())
         self.ensureDraftRow()
         self.table.tag_configure("over", foreground="#b42318")
         self.loadEditedRows()
-        self.summary.set(f"Materials: {len(rows)} | Project budget: {formatAmount(projectBudget)} | New row")
+        phases = sum(isProjectPhase(material.name) for material in rows)
+        self.summary.set(
+            f"Phases: {phases} | Materials: {len(rows) - phases}"
+            f" | Project budget: {formatAmount(projectBudget)} | New row")
         self.scheduleProgressCells()
 
 

@@ -138,6 +138,11 @@ class ExpenseCategoryChartActions1Mixin:
         self.showBudgetOption = ttk.Checkbutton(
             self.chartControls, text="Show budget", variable=self.showBudget, command=self.updateChart)
         self.showBudgetOption.pack(side="left", padx=(8, 0))
+        self.budgetSummary = tk.StringVar()
+        ttk.Label(
+            self.chartControls,
+            textvariable=self.budgetSummary).pack(
+                side="left", padx=(8, 0))
         self.supercategoryOption = ttk.Checkbutton(
             self.chartControls, text="Supercategories",
             variable=self.supercategoryMode,

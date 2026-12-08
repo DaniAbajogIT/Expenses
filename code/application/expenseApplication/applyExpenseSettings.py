@@ -21,18 +21,23 @@ class ManageExpenseSettingsMixinApplyexpensesettings:
 
     def applyCategoryRowColors(self):
         filters = (
-            (self.tableFilter, "category"),
-            (self.duplicatesTable.tableFilter, "category"),
-            (self.conceptsFilter, "category"),
-            (self.availableConceptsFilter, "name"),
+            (getattr(self, "tableFilter", None), "category"),
+            (getattr(
+                getattr(self, "duplicatesTable", None),
+                "tableFilter", None), "category"),
+            (getattr(self, "conceptsFilter", None), "category"),
+            (getattr(self, "availableConceptsFilter", None), "name"),
         )
         for tableFilter, column in filters:
-            tableFilter.setCategoryRowColors(self.categoryColors, column)
+            if tableFilter is not None:
+                tableFilter.setCategoryRowColors(
+                    self.categoryColors, column)
 
     def configureTableVisualization(self):
+        self.tableAlternateRows.set(True)
         setTableVisualization(
             owner=self.contentWindow,
-            alternateRows=self.tableAlternateRows.get(),
+            alternateRows=True,
             categoryText=self.tableCategoryText.get(),
             categoryCells=self.tableCategoryCells.get(),
             borders=self.tableBorders.get(),

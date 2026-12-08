@@ -1,5 +1,6 @@
 from calculateMaterialBudget import calculateAutomaticBudget
 from projectTickets.calculateProjectBudget import updateProjectBudget
+from projectTickets.loadProjectData import syncProjectPhaseBudgets
 
 
 def updateAutomaticMaterialBudgets(
@@ -19,6 +20,7 @@ def updateAutomaticMaterialBudgets(
             "WHERE id = ?", (budget, magnitude, name, identifier))
         projectIds.add(projectId)
     for projectId in projectIds:
+        syncProjectPhaseBudgets(connection, projectId)
         updateProjectBudget(connection, projectId)
 
 

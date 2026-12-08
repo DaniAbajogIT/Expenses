@@ -3,7 +3,9 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from parseBankAmount import parseBankAmount
 from projectTickets.calculateProjectBudget import updateProjectBudget
-from projectTickets.loadProjectData import PROJECT_STATUSES
+from projectTickets.loadProjectData import (
+    PROJECT_STATUSES, isProjectPhase, syncProjectPhaseBudgets,
+    syncProjectPhaseProgress)
 from validateDate import validateDate
 
 
@@ -115,6 +117,9 @@ def saveMaterialOrder(connection, projectId, materialIds):
             "AND projectId = ?",
             ((position, materialId, projectId)
              for position, materialId in enumerate(materialIds, 1)))
+        syncProjectPhaseProgress(connection, projectId)
+        syncProjectPhaseBudgets(connection, projectId)
+        updateProjectBudget(connection, projectId)
 
 
 def deleteMaterial(connection, identifier):
@@ -134,6 +139,8 @@ def deleteMaterial(connection, identifier):
                 "DELETE FROM project_materials WHERE id = ?",
                 (identifier,)).rowcount != 1:
             raise ValueError("The material no longer exists.")
+        syncProjectPhaseProgress(connection, project[0])
+        syncProjectPhaseBudgets(connection, project[0])
         updateProjectBudget(connection, project[0])
 
 from calculateMaterialBudget import calculateAutomaticBudget

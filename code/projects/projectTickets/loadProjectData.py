@@ -1,7 +1,54 @@
 from dataclasses import dataclass
 
+from projectTickets.loadTicketScopes import projectMaterialItemCount
+
 
 PROJECT_STATUSES = ("Planned", "In progress", "On hold", "Done")
+
+
+def isProjectPhase(name):
+    return bool(name) and name.isupper()
+
+
+def syncProjectPhaseBudgets(connection, projectId):
+    rows = connection.execute(
+        "SELECT id, stage, budgetCents FROM project_materials "
+        "WHERE projectId = ? ORDER BY sortOrder, id",
+        (projectId,)).fetchall()
+    phase = None
+    updates = []
+    for identifier, name, budget in rows:
+        if isProjectPhase(name):
+            if phase is not None: updates.append((*phase,))
+            phase = [identifier, budget, 0]
+        elif phase is not None:
+            phase[2] += budget
+    if phase is not None: updates.append((*phase,))
+    connection.executemany(
+        "UPDATE project_materials SET budgetCents = ? "
+        "WHERE id = ? AND projectId = ? AND budgetCents = ?",
+        ((total, identifier, projectId, budget)
+         for identifier, budget, total in updates))
+
+
+def syncProjectPhaseProgress(connection, projectId):
+    phaseProgress = None
+    updates = []
+    rows = connection.execute(
+        "SELECT id, stage, progress FROM project_materials "
+        "WHERE projectId = ? ORDER BY sortOrder, id",
+        (projectId,))
+    for identifier, name, progress in rows:
+        if isProjectPhase(name): phaseProgress = progress
+        elif phaseProgress is not None and progress != phaseProgress:
+            updates.append((phaseProgress, identifier))
+    if updates:
+        connection.executemany(
+            "UPDATE project_materials SET progress = ?, "
+            "status = CASE WHEN ? >= 100 THEN 'Closed' ELSE 'Open' END "
+            "WHERE id = ? AND projectId = ?",
+            ((progress, progress, identifier, projectId)
+             for progress, identifier in updates))
 
 
 def getProjectOrderMode(connection):
@@ -67,15 +114,24 @@ def projectRows(connection):
         "JOIN tickets linkedTicket ON linkedTicket.id = linked.ticketId "
         "WHERE linkedTicket.movementId = pm.movementId)), 0), p.days "
         "FROM projects p ORDER BY p.sortOrder, p.id").fetchall()
-    totals = {
-        projectId: (budget, weighted, count, progress)
-        for projectId, budget, weighted, count, progress in connection.execute(
-            "SELECT projectId, SUM(budgetCents), SUM(budgetCents * progress), "
-            "COUNT(*), SUM(progress) FROM project_materials GROUP BY projectId")}
     result = []
     for identifier, name, estimated, status, _, spent, lines, days in rows:
-        budget, weighted, count, progress = totals.get(identifier, (0, 0, 0, 0))
-        value = weighted / budget if budget else progress / count if count else 0
+        materials = materialRows(connection, identifier)
+        calculationMaterials = [
+            material for material in materials
+            if not isProjectPhase(material.name)]
+        if not calculationMaterials: calculationMaterials = materials
+        budget = sum(
+            material.budgetCents for material in calculationMaterials)
+        weighted = sum(
+            material.budgetCents * material.progress
+            for material in calculationMaterials)
+        progress = sum(
+            material.progress for material in calculationMaterials)
+        value = (
+            weighted / budget if budget else
+            progress / len(calculationMaterials)
+            if calculationMaterials else 0)
         result.append((identifier, name, estimated, "Closed" if value >= 100 else "Open",
                        value, spent, lines, days))
     mode = getProjectOrderMode(connection)
@@ -122,11 +178,49 @@ def projectMaterialRows(connection, projectId):
 
 
 def materialRows(connection, projectId):
-    return [Material(
+    records = projectMaterialRows(connection, projectId)
+    phaseBudget = None
+    phaseSpent = None
+    phaseItems = None
+    phaseId = None
+    totals = {}
+    for row in records:
+        if isProjectPhase(row[1]):
+            if phaseId is not None:
+                totals[phaseId] = (phaseBudget, phaseSpent, phaseItems)
+            phaseId = row[0]
+            phaseBudget = 0
+            phaseSpent = row[6]
+            phaseItems = row[8]
+        elif phaseBudget is not None:
+            phaseBudget += row[4]
+            phaseSpent += row[6]
+            phaseItems += row[8]
+    if phaseId is not None:
+        totals[phaseId] = (phaseBudget, phaseSpent, phaseItems)
+    rows = [Material(
         row[0], projectId, row[1], row[2], row[3], row[4],
         row[5], row[6], row[7], row[8], row[9], row[10],
         row[11], row[12], row[13], row[14])
-        for row in projectMaterialRows(connection, projectId)]
+        for row in records]
+    phaseProgress = None
+    for material in rows:
+        if isProjectPhase(material.name):
+            material.budgetCents, material.spentCents, material.itemCount = (
+                totals.get(
+                    material.identifier,
+                    (material.budgetCents, material.spentCents,
+                     material.itemCount)))
+            material.itemCount = projectMaterialItemCount(
+                connection, projectId, material.identifier)
+            material.remainingCents = (
+                material.budgetCents - material.spentCents)
+            phaseProgress = material.progress
+        elif phaseProgress is not None:
+            material.progress = phaseProgress
+            material.status = (
+                "Closed" if phaseProgress >= 100 else "Open")
+    return rows
 
 
 def materialChoices(connection, projectId):

@@ -1,10 +1,28 @@
+from projectTickets.loadProjectData import isProjectPhase
+
+
 class RenderProjectMaterialProgressMixin:
     def isEditableCell(self, item, column):
         if column not in self.editableColumns: return False
-        if item == "__new": return True
+        if item == "__new":
+            phase = isProjectPhase(self.table.set(item, "material"))
+            if column == "units" and phase: return False
+            if (column == "budget"
+                    and phase):
+                return False
+            return (
+                column != "progress"
+                or phase)
         record = self.materialRecord(item)
-        if column == "budget": return record.productId is None
-        if column == "units": return record.productId is None
+        if column == "progress": return isProjectPhase(record.name)
+        if column == "budget":
+            return (
+                record.productId is None
+                and not isProjectPhase(record.name))
+        if column == "units":
+            return (
+                record.productId is None
+                and not isProjectPhase(record.name))
         return True
 
     def changeOrder(self, event=None):
@@ -31,7 +49,7 @@ class RenderProjectMaterialProgressMixin:
         if self.editor is not None:
             clearProgressCells(self)
             return
-        drawProgressCells(self, ("progress",))
+        drawProgressCells(self, ("spentPercent", "progress"))
 
     def createProgressCell(self, item, column, bounds):
         createProgressCell(self, item, column, bounds, self.startEdit)

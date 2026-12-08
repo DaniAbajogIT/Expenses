@@ -3,6 +3,7 @@ from tkinter import messagebox, ttk
 
 from manageProjects import enableProjectBudget, saveMaterial, saveMaterialOrder
 from projectTickets.bindSearchPopup import bindSearchPopup
+from projectTickets.loadProjectData import isProjectPhase
 from projectTickets.manageTableEditing import guardTableEdit
 from projectTickets.showProgressCells import clearProgressCells
 
@@ -89,7 +90,11 @@ class EditProjectMaterialsMixin:
                 self.table, values=tuple(self.productByChoice))
         else:
             editor = ttk.Entry(self.table)
-        editor.insert(0, self.table.set(item, column))
+        text = self.table.set(item, column)
+        if item != "__new" and column == "material":
+            text = self.materialRecord(item).name
+            self.originalTableCell = (item, column, text)
+        editor.insert(0, text)
         self.editor, self.editorItem, self.editorColumn = editor, item, column
         self.bindTableEditor(editor, bounds, self.finishEdit, self.cancelEdit)
         if column == "material":
@@ -115,6 +120,8 @@ class EditProjectMaterialsMixin:
                 self.materialRecord(item)
                 if identifier is not None else None)
             linked = record.productId if record else None
+            if record is not None and column != "material":
+                values["material"] = record.name
             if column == "material":
                 product = (
                     self.productByChoice.get(value)
@@ -129,8 +136,15 @@ class EditProjectMaterialsMixin:
             identifier = saveMaterial(
                 self.connection, self.projectId, values["material"],
                 productId=linked,
-                totalUnits=values["quantity"], unit=values["units"],
+                totalUnits=(
+                    "" if isProjectPhase(values["material"])
+                    else values["quantity"]),
+                unit=values["units"],
                 identifier=identifier, budget=values["budget"],
+                days=(
+                    values["quantity"]
+                    if isProjectPhase(values["material"])
+                    else None),
                 automaticBudget=(
                     True if linked is not None
                     and column in ("material", "quantity") else None),

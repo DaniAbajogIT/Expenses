@@ -1,16 +1,13 @@
 import tkinter as tk
-from decimal import Decimal
-from tkinter import font, ttk
+from tkinter import ttk
 from bindChartActions import bindChartActions, cancelChartActions
 from createChartControls import createChartControls, readChartPercentage
-from formatAmount import formatAmount
 from formatProgress import formatProgress
 from groupCatalogRows import groupCatalogRows, groupedLabel, splitSmallRows
 from manageProjects import projectRows
 from showExpenseCategories import categoryColor
 from projectTickets.loadProjectCharts import (
-    loadProjectChartOverview, loadProjectChartRows,
-    loadProjectDetailChart)
+    loadProjectChartData, loadProjectChartRows)
 from chartTooltip import bindChartTooltip
 from formatProjectChartLayout import bindStacked
 
@@ -30,7 +27,6 @@ class ProjectChartViewActions1Mixin:
         self.overviewMetrics = (0, 0, 0, 0)
         header = ttk.Frame(self)
         header.pack(fill="x")
-        self.summary = tk.StringVar()
         self.showFinished = tk.BooleanVar(value=False)
         chartFrame = ttk.Frame(self)
         chartFrame.pack(fill="both", expand=True, pady=(6, 0))
@@ -71,7 +67,6 @@ class ProjectChartViewActions1Mixin:
             variable=self.proportional)
         self.proportionalOption.pack(
                 side="left", padx=(8, 0))
-        ttk.Label(self.chartControls, textvariable=self.summary).pack(side="left", padx=(12, 0))
         if not deferRefresh: self.refresh()
 
     def chartRows(self):
@@ -79,13 +74,6 @@ class ProjectChartViewActions1Mixin:
             self.connection, self.showFinished.get())
 
     def refresh(self):
-        self.rows = self.chartRows()
-        self.overviewMetrics = loadProjectChartOverview(
+        self.rows, self.overviewMetrics = loadProjectChartData(
             self.connection, self.showFinished.get())
-        budget = sum(row[1] for row in self.rows)
-        spent = sum(row[2] for row in self.rows)
-        self.summary.set(
-            f"Budget: {formatAmount(budget)}"
-            f" | Spent: {formatAmount(spent)}"
-            f" | Remaining: {formatAmount(budget - spent)}")
         self.draw()

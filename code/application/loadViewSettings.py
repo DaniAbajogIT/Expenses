@@ -15,6 +15,9 @@ class LoadViewSettingsMixin:
                 "categoryUserOrder", [], lambda value: isinstance(value, list)
                 and all(isinstance(name, str) and name for name in value)
                 and len(set(value)) == len(value))
+            categorySpendingMonths = self.read(
+                "categorySpendingMonths", 3,
+                lambda value: type(value) is int and 1 <= value <= 24)
             grouping = self.read("dynamicGrouping", [1, "Months"], validGrouping)
             expensePercentage = self.read("expensePercentage", "3", validPercentage)
             projectPercentage = self.read("projectPercentage", "3", validPercentage)
@@ -43,6 +46,9 @@ class LoadViewSettingsMixin:
             app.activeReducedConcepts = reduced
             app.categoryOrderMode = categoryMode
             app.categoryUserOrder = categoryOrder
+            app.categorySpendingMonths = categorySpendingMonths
+            app.categorySpendingMonthCount.set(
+                str(categorySpendingMonths))
             app.categoryOrderChoice.set(
                 "OrderByUser" if categoryMode == "user" else "OrderByAmount")
             app.monthlyTable.groupCount, app.monthlyTable.appliedGroupUnit = grouping

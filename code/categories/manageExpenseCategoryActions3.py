@@ -49,6 +49,15 @@ class ManageExpenseCategoriesMixinActions3Mixin:
                 + end.month - start.month + 1)
 
     def categoryExpenseTotals(self):
+        rows = self.categoryMonthlyExpenseTotals()
+        totals = {}
+        for values in rows.values():
+            for category, cents in values.items():
+                if category is None: continue
+                totals[category] = totals.get(category, 0) + cents
+        return totals
+
+    def categoryMonthlyExpenseTotals(self):
         try:
             rows, _ = expenseCategoryTotals(
                 self.categoryReportMovements(self.reportedMovements),
@@ -57,12 +66,7 @@ class ManageExpenseCategoriesMixinActions3Mixin:
                 self.monthStartDay)
         except ValueError:
             return {}
-        totals = {}
-        for _, values in rows:
-            for category, cents in values.items():
-                if category is None: continue
-                totals[category] = totals.get(category, 0) + cents
-        return totals
+        return dict(rows)
 
     def categoryExpenseMeans(self):
         monthCount = self.selectedPeriodMonthCount()

@@ -36,14 +36,14 @@ def updateExpenseCategoriesAction(self, reportedMovements=None):
     self.expenseCategoryChart.budgetLimits = budgetLimits
     self.expenseCategoryChart.budgetCategories = sorted(budgetCategories, key=str.casefold)
     self.expenseCategoryChart.budgetMonths = budgetMonths
+    fullMonthIncome = fullMonthIncomeByMonth(
+        self.monthlyChart.rows, self.monthStartDay)
     self.expenseCategoryChart.setRows(
         rows, categories, categoryColors=self.categoryColors,
         availableCategories=availableCategories,
         categoryTypes=self.categoryTypes,
         categoryMerges=self.categoryMerges,
-        monthIncome={
-            month: income
-            for month, income, _ in self.monthlyChart.rows})
+        monthIncome=fullMonthIncome)
     self.updateMonthlyDetail()
 
 
@@ -54,6 +54,7 @@ def updateMonthlyDetailAction(self):
         for chart in (self.monthlyChart.chart, self.expenseCategoryChart.chart):
             updateMonthChecks(chart, self.selectedMonths)
     rows, categoryRows, ranges, budgetLimits = [], [], {}, {}
+    fullMonthIncome = {}
     error = self.monthlyChart.error
     categoryError = self.expenseCategoryChart.error
     names = []
@@ -86,8 +87,11 @@ def updateMonthlyDetailAction(self):
             budgetLimits = calculateCategoryBudgets(
                 ranges, budgetNames, self.categoryMerges, self.budgetPeriods,
                 self.categoryBudgets, *self.period, monthStartDay=self.monthStartDay)
+            fullMonthIncome = fullMonthIncomeByMonth(
+                self.monthlyChart.rows, self.monthStartDay)
             incomeByMonth = {
-                month: income for month, income, _ in rows}
+                month: fullMonthIncome.get(month, income)
+                for month, income, _ in rows}
             for month, _ in supercategoryRows(
                     categoryRows, self.categoryTypes,
                     self.categoryMerges, incomeByMonth):
@@ -102,5 +106,6 @@ def updateMonthlyDetailAction(self):
         ranges, error=error, categoryError=categoryError,
         budgetLimits=budgetLimits,
         categoryTypes=self.categoryTypes,
-        categoryMerges=self.categoryMerges)
+        categoryMerges=self.categoryMerges,
+        fullMonthIncome=fullMonthIncome)
     if self.movementScopeActive: renderMovementTableAction(self)

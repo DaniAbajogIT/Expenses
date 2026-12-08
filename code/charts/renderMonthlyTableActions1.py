@@ -45,6 +45,7 @@ class MonthlyTotalsTableActions1Mixin:
         self.budgetLimits = {}
         self.categoryTypes = {}
         self.categoryMerges = {}
+        self.fullMonthIncome = {}
         self.showCategories = tk.BooleanVar(value=True)
 
     def buildMonthlyTableControls(self, onAllMonths):
@@ -159,7 +160,8 @@ class MonthlyTotalsTableActions1Mixin:
     def setDynamicData(
             self, rows, categoryRows, categories, ranges,
             error=None, categoryError=None, budgetLimits=None,
-            categoryTypes=None, categoryMerges=None):
+            categoryTypes=None, categoryMerges=None,
+            fullMonthIncome=None):
         self.rows = rows
         self.categoryRows = dict(categoryRows)
         self.categories = categories
@@ -167,6 +169,7 @@ class MonthlyTotalsTableActions1Mixin:
         self.budgetLimits = budgetLimits or {}
         self.categoryTypes = categoryTypes or {}
         self.categoryMerges = categoryMerges or {}
+        self.fullMonthIncome = fullMonthIncome or {}
         self.error = error
         self.categoryError = categoryError
         income = sum(row[1] for row in rows)

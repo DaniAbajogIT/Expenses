@@ -94,7 +94,9 @@ class BudgetHighlights:
         style = ttk.Style(self.table)
         visible = set()
         grouped = {}
-        incomes = {month: income for month, income, _ in self.view.rows}
+        incomes = {
+            month: self.view.fullMonthIncome.get(month, income)
+            for month, income, _ in self.view.rows}
         for item in self.table.get_children():
             if not self.table.bbox(item): continue
             for column, value in self.view.columnKinds.items():

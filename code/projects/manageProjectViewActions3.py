@@ -61,6 +61,7 @@ class ProjectsViewActions3Mixin:
             f" | Projects: {len(rows)}"
             f" | Budget: {formatAmount(sum(row[2] for row in rows))}"
             f" | Spent: {formatAmount(sum(row[5] for row in rows))}"
+            f" | Remaining: {formatAmount(sum(row[2] - row[5] for row in rows))}"
             " | New row")
         self.scheduleProgressCells()
 

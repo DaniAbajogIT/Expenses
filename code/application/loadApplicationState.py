@@ -15,13 +15,14 @@ def loadApplicationState(connection):
         "CASE WHEN originalConcept != '' THEN originalConcept "
         "ELSE description END "
         "FROM decomposition_original_movements"))
-    incomeCorrectionTargets = dict(connection.execute(
-        "SELECT expenseMovementId, incomeMovementId "
-        "FROM income_corrections"))
+    correctionRows = connection.execute(
+        "SELECT expenseMovementId, incomeMovementId, expenseCents "
+        "FROM income_corrections").fetchall()
+    incomeCorrectionTargets = {
+        expenseId: incomeId
+        for expenseId, incomeId, _ in correctionRows}
     incomeCorrectionSources = {}
-    for expenseId, incomeId, expenseCents in connection.execute(
-            "SELECT expenseMovementId, incomeMovementId, expenseCents "
-            "FROM income_corrections"):
+    for expenseId, incomeId, expenseCents in correctionRows:
         incomeCorrectionSources.setdefault(incomeId, []).append(
             (expenseId, expenseCents))
     categories = dict(connection.execute(

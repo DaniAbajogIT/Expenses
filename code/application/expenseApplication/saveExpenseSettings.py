@@ -73,8 +73,9 @@ class ManageExpenseSettingsMixinSaveexpensesettings:
 
     def changeTableVisualization(self):
         position = self.settingsMenuPosition
+        self.tableAlternateRows.set(True)
         values = {
-            "alternateRows": self.tableAlternateRows.get(),
+            "alternateRows": True,
             "categoryText": self.tableCategoryText.get(),
             "categoryCells": self.tableCategoryCells.get(),
             "borders": self.tableBorders.get(),

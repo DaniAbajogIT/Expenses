@@ -104,7 +104,8 @@ from showGeneric import GenericView
 from showTransferPairs import TransferPairsView
 from showDuplicates import showDuplicateGroups
 from showExpenseCategories import (
-    expenseCategoryTotals, stableCategoryColor, updateMonthChecks)
+    categorySpendingMonths, expenseCategoryTotals, stableCategoryColor,
+    updateMonthChecks)
 from expenseApplication.manageApplicationFiles import ManageApplicationFilesMixin
 from expenseApplication.manageApplicationDatabases import ManageApplicationDatabasesMixin
 from showSheet import SheetView

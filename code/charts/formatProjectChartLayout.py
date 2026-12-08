@@ -37,10 +37,7 @@ def getBarLayout(widths, available, minimum, forceCompact):
     if not widths: return False, []
     compact = forceCompact or sum(widths) > available
     if not compact: return False, widths
-    width = (
-        minimum
-        if forceCompact
-        else max(minimum, available / len(widths)))
+    width = max(minimum, available / len(widths))
     return True, [width] * len(widths)
 
 

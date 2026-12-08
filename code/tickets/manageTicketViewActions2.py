@@ -155,14 +155,18 @@ class TicketsViewActions2Mixin:
                 "WHERE t.movementId = project_movements.movementId)",
                 (projectId,))
         else:
+            from projectTickets import projectMaterialScopeIds
+            materialIds = projectMaterialScopeIds(
+                self.connection, projectId, materialId)
+            placeholders = ", ".join("?" for _ in materialIds)
             movements = self.connection.execute(
                 "SELECT movementId FROM project_material_movements "
-                "WHERE materialId = ? AND NOT EXISTS "
+                f"WHERE materialId IN ({placeholders}) AND NOT EXISTS "
                 "(SELECT 1 FROM movement_items mi "
                 "JOIN tickets t ON t.id = mi.ticketId "
                 "WHERE t.movementId = "
                 "project_material_movements.movementId)",
-                (materialId,))
+                materialIds) if materialIds else ()
         for (movementId,) in movements:
             ensureTicket(self.connection, movementId)
 

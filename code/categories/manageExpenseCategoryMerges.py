@@ -18,6 +18,7 @@ class ManageExpenseCategoriesMixinActions5MixinManageexpensecategorymerges:
                 (f"general_color_{kind}", selected[1]))
         self.monthlyChart.setLegendColors({kind: selected[1]})
         self.updateSummary()
+        self.applyColorMode()
 
     def mergeCategory(self):
         selected = self.availableConcepts.selection()

@@ -29,7 +29,9 @@ from movementItems import Item, loadTicketItems, saveTicketItems
 from projectTickets.buildTicketRows import buildTicketItemRow
 from projectTickets.checkTicketBudget import getTicketBudgetOverruns
 from projectTickets.loadTicketScopes import loadProjectTicketScope
-from projectTickets.loadProjectCharts import loadProjectChartRows
+from projectTickets.loadProjectCharts import (
+    loadProjectChartRows, loadProjectDetailChart,
+    loadProjectDetailPhaseChart)
 from projectTickets.saveProjectData import saveProjectOrder
 from projectTickets.showTicketDialogs import showNewProductDecision, showTicketAmountDecision
 from openDatabase import openDatabase
@@ -88,6 +90,48 @@ class TestMaterialMigration(unittest.TestCase):
         saveMaterial(connection, projectId, "A", progress=20)
         saveMaterial(connection, projectId, "B", progress=80)
         self.assertEqual(projectRows(connection)[0][4], 50)
+
+    def testUppercaseLinesGroupMaterialProgressByPhase(self):
+        connection = openDatabase(":memory:")
+        self.addCleanup(connection.close)
+        projectId = saveProject(connection, "Roof")
+        phase = saveMaterial(
+            connection, projectId, "STRUCTURE", budget="10", progress=25)
+        tile = saveMaterial(
+            connection, projectId, "Tile", budget="20", progress=90)
+        finishing = saveMaterial(
+            connection, projectId, "FINISHING", budget="30", progress=60)
+        paint = saveMaterial(
+            connection, projectId, "Paint", budget="40", progress=10)
+        self.assertEqual(
+            [row.progress for row in materialRows(connection, projectId)],
+            [25, 25, 60, 60])
+        saveMaterial(
+            connection, projectId, "STRUCTURE",
+            identifier=phase, progress=40)
+        self.assertEqual(
+            connection.execute(
+                "SELECT progress FROM project_materials "
+                "WHERE id = ?", (tile,)).fetchone(), (40,))
+        phases, phaseLabels = loadProjectDetailPhaseChart(
+            connection, projectId)
+        self.assertEqual(
+            phases,
+            [("STRUCTURE", 2000, 0, 40, phase),
+             ("FINISHING", 4000, 0, 60, finishing)])
+        self.assertEqual(
+            phaseLabels, {tile: "STRUCTURE", paint: "FINISHING"})
+        self.assertEqual(
+            connection.execute(
+                "SELECT budgetCents FROM project_materials "
+                "WHERE id IN (?, ?) ORDER BY sortOrder", (phase, finishing)
+            ).fetchall(),
+            [(2000,), (4000,)])
+        self.assertEqual(projectRows(connection)[0][2], 6000)
+        self.assertIsNone(connection.execute(
+            "SELECT 1 FROM project_materials "
+            "WHERE id = ? AND budgetCents != 2000",
+            (phase,)).fetchone())
 
     def testTicketBudgetProjectionHandlesSplitAndAutomaticBudgets(self):
         connection = openDatabase(":memory:")
@@ -371,6 +415,41 @@ class TestMaterialMigration(unittest.TestCase):
         rows = {row.identifier: row for row in materialRows(connection, projectId)}
         self.assertEqual([rows[item].spentCents for item in (first, second, third)],
                          [1, 71, 0])
+
+    def testPhaseItemsIncludeDirectAndChildMaterialLines(self):
+        connection = openDatabase(":memory:")
+        self.addCleanup(connection.close)
+        projectId = saveProject(connection, "Roof")
+        phase = saveMaterial(connection, projectId, "STRUCTURE")
+        first = saveMaterial(connection, projectId, "Tiles")
+        second = saveMaterial(connection, projectId, "Glue")
+        nextPhase = saveMaterial(connection, projectId, "FINISHING")
+        paint = saveMaterial(connection, projectId, "Paint")
+        ticketId = ensureTicket(connection, None)
+        saveTicketItems(connection, ticketId, [
+            Item("Phase item", projectId=projectId, materialId=phase,
+                 ticketId=ticketId),
+            Item("Tile item", projectId=projectId, materialId=first,
+                 ticketId=ticketId),
+            Item("Glue item", projectId=projectId, materialId=second,
+                 ticketId=ticketId),
+            Item("Paint item", projectId=projectId, materialId=paint,
+                 ticketId=ticketId)])
+        tickets = {
+            ticket.identifier: ticket
+            for ticket in ticketRows(connection)}
+        phaseScope = loadProjectTicketScope(
+            connection, tickets, projectId, phase)
+        self.assertCountEqual(
+            [item.concept for item in phaseScope.items],
+            ["Phase item", "Tile item", "Glue item"])
+        self.assertEqual(
+            materialRows(connection, projectId)[0].itemCount,
+            len(phaseScope.items))
+        nextScope = loadProjectTicketScope(
+            connection, tickets, projectId, nextPhase)
+        self.assertEqual(
+            [item.concept for item in nextScope.items], ["Paint item"])
 
     def testAutomaticVariousTracksSpendingAndManualBudget(self):
         connection = openDatabase(":memory:")
@@ -1960,8 +2039,8 @@ class TestTableEditing(unittest.TestCase):
         self.assertEqual(view.orderChoice.get(), "OrderByTime")
 
     def testMaterialProgressEditUpdatesProjectAndStatusOrder(self):
-        first = saveMaterial(self.connection, self.projectId, "First", budget="25")
-        second = saveMaterial(self.connection, self.projectId, "Second", budget="75", progress=50)
+        first = saveMaterial(self.connection, self.projectId, "FIRST", budget="25")
+        second = saveMaterial(self.connection, self.projectId, "SECOND", budget="75", progress=50)
         view = ProjectMaterialsView(self.root, self.connection, self.projectId, lambda: None)
         with patch.object(view.table, "bbox", return_value=(0, 0, 180, 22)):
             view.startEdit(str(first), "progress")
@@ -2013,25 +2092,32 @@ class TestTableEditing(unittest.TestCase):
 
     def testProjectChartsFollowMaterialProgressAndTemporaryOrder(self):
         from Expenses import Application
-        first = saveMaterial(self.connection, self.projectId, "First", budget="25", progress=100)
-        second = saveMaterial(self.connection, self.projectId, "Second", budget="75", progress=50)
+        first = saveMaterial(self.connection, self.projectId, "FIRST", budget="25", progress=100)
+        second = saveMaterial(self.connection, self.projectId, "SECOND", budget="75", progress=50)
         app = Application(self.root, self.connection)
         app.openProjectMaterial(self.projectId)
         self.root.update()
         view = app.projectMaterialTabs[self.projectId][1]
         chart = app.projectChartTabs[self.projectId][0]
-        self.assertEqual(chart.projectMetrics[3], 62.5)
-        self.assertEqual([row[0] for row in chart.materialRows], ["First", "Second"])
+        self.assertEqual(chart.projectMetrics[3], 75)
+        self.assertEqual([row[0] for row in chart.materialRows], [])
+        chart.showPhases.set(True)
+        chart.refresh()
+        self.assertEqual(
+            [row[0] for row in chart.materialRows],
+            ["FIRST", "SECOND"])
+        chart.showPhases.set(False)
+        chart.refresh()
         view.orderChoice.set("OrderByStatus")
         view.changeOrder()
         self.root.update()
-        self.assertEqual([row[0] for row in chart.materialRows], ["Second", "First"])
+        self.assertEqual([row[0] for row in chart.materialRows], [])
         self.assertEqual([row.identifier for row in materialRows(self.connection, self.projectId)],
                          [first, second])
         view.orderChoice.set("OrderByTime")
         view.changeOrder()
         self.root.update()
-        self.assertEqual([row[0] for row in chart.materialRows], ["First", "Second"])
+        self.assertEqual([row[0] for row in chart.materialRows], [])
         view.orderChoice.set("OrderByStatus")
         view.changeOrder()
         self.root.update()
@@ -2047,6 +2133,34 @@ class TestTableEditing(unittest.TestCase):
         self.assertEqual(app.projectBudgets.table.set(str(self.projectId), "progress"), "100%")
         app.projectBudgets.startEdit(str(self.projectId), "progress")
         self.assertIsNone(app.projectBudgets.editor)
+
+    def testProjectChartShowsOnlyMaterialsUntilPhasesOnlyIsEnabled(self):
+        phase = saveMaterial(
+            self.connection, self.projectId,
+            "STRUCTURE", progress=30)
+        saveMaterial(
+            self.connection, self.projectId,
+            "Mallazo", budget="100", progress=25)
+        chart = ProjectDetailChartView(
+            self.root, self.connection, self.projectId)
+        chart.pack(fill="both", expand=True)
+        self.root.geometry("800x500")
+        self.root.deiconify()
+        self.root.update()
+        texts = [
+            chart.canvas.itemcget(item, "text")
+            for item in chart.canvas.find_all()
+            if chart.canvas.type(item) == "text"]
+        self.assertIn("Mallazo (M)", texts)
+        self.assertNotIn("STRUCTURE", texts)
+        chart.showPhases.set(True)
+        chart.refresh()
+        texts = [
+            chart.canvas.itemcget(item, "text")
+            for item in chart.canvas.find_all()
+            if chart.canvas.type(item) == "text"]
+        self.assertIn("STRUCTURE", texts)
+        self.assertNotIn("Mallazo (M)", texts)
 
     def testTicketQuantityPrecedesSupplierForAllRows(self):
         ticketId = ensureTicket(self.connection, None)
@@ -2628,6 +2742,74 @@ class TestTableEditing(unittest.TestCase):
             view.table.set(
                 str(manual.identifier), "unitPrice"),
             "10,00 €")
+
+    def testPhaseQuantityEditsDays(self):
+        identifier = saveMaterial(
+            self.connection, self.projectId,
+            "STRUCTURE", days=5)
+        view = ProjectMaterialsView(
+            self.root, self.connection, self.projectId,
+            lambda: None)
+        self.assertEqual(
+            view.table.set(str(identifier), "quantity"), "5")
+        self.assertEqual(
+            view.table.set(str(identifier), "units"), "days")
+        self.assertFalse(
+            view.isEditableCell(str(identifier), "budget"))
+        self.assertFalse(
+            view.isEditableCell(str(identifier), "units"))
+        self.assertTrue(
+            view.isEditableCell(str(identifier), "progress"))
+        self.assertTrue(
+            view.isEditableCell(str(identifier), "quantity"))
+        with patch.object(
+                view.table, "bbox",
+                return_value=(0, 0, 180, 22)):
+            view.startEdit(str(identifier), "quantity")
+            self.setEditorText(view, "7")
+            self.assertTrue(view.finishEdit())
+        phase = materialRows(
+            self.connection, self.projectId)[0]
+        self.assertEqual((phase.days, phase.totalUnits), (7, ""))
+
+    def testMaterialNamesShowCatalogAndManualKindsWithoutSavingSuffix(self):
+        productId = saveProduct(
+            self.connection, "Tile", "m2",
+            "10", "Supplier")
+        product = saveMaterial(
+            self.connection, self.projectId,
+            "Tile", productId=productId, totalUnits="2")
+        manual = saveMaterial(
+            self.connection, self.projectId,
+            "Labor", budget="50")
+        phase = saveMaterial(
+            self.connection, self.projectId,
+            "FINISHING")
+        view = ProjectMaterialsView(
+            self.root, self.connection, self.projectId,
+            lambda: None)
+        self.assertEqual(
+            view.table.set(str(product), "material"), "Tile")
+        self.assertEqual(
+            view.table.set(str(manual), "material"), "Labor")
+        self.assertEqual(
+            view.table.set(str(phase), "material"), "FINISHING")
+        self.assertEqual(
+            [row[0] for row in loadProjectDetailChart(
+                self.connection, self.projectId)[1]],
+            ["Tile (P)", "Labor (M)", "FINISHING"])
+        with patch.object(
+                view.table, "bbox",
+                return_value=(0, 0, 180, 22)):
+            view.startEdit(str(manual), "budget")
+            self.setEditorText(view, "60")
+            self.assertTrue(view.finishEdit())
+        material = next(
+            row for row in materialRows(
+                self.connection, self.projectId)
+            if row.identifier == manual)
+        self.assertEqual((material.name, material.budgetCents),
+                         ("Labor", 6000))
 
     def testMaterialProductListShowsTicketProductDetails(self):
         saveProduct(
@@ -3289,7 +3471,7 @@ class TestTableEditing(unittest.TestCase):
                 self.root.update_idletasks()
 
     def testMaterialProgressBarEditsAndUpdatesChart(self):
-        materialId = saveMaterial(self.connection, self.projectId, "Tiles", budget="20")
+        materialId = saveMaterial(self.connection, self.projectId, "TILES", budget="20")
         chart = ProjectDetailChartView(self.root, self.connection, self.projectId)
         chart.refresh()
         view = ProjectMaterialsView(self.root, self.connection, self.projectId, chart.refresh)
@@ -3297,6 +3479,12 @@ class TestTableEditing(unittest.TestCase):
         self.root.geometry("1400x300")
         self.root.deiconify()
         self.root.update()
+        spentBounds = view.table.bbox(
+            str(materialId), "spentPercent")
+        self.assertTrue(any(
+            (cell.winfo_x(), cell.winfo_y())
+            == spentBounds[:2]
+            for cell in view.progressCells))
         bounds = view.table.bbox(str(materialId), "progress")
         cell = next(cell for cell in view.progressCells if (
             cell.winfo_x(), cell.winfo_y()) == bounds[:2])
@@ -3312,11 +3500,17 @@ class TestTableEditing(unittest.TestCase):
         self.assertEqual(self.connection.execute(
             "SELECT progress FROM project_materials WHERE id = ?", (materialId,)).fetchone(), (65,))
         self.assertEqual(projectRows(self.connection)[0][4], 65)
-        self.assertEqual(chart.materialRows, [("Tiles", 2000, 0, 65, materialId)])
+        self.assertEqual(chart.materialRows, [])
 
     def testMaterialProgressRejectsInvalidValuesAndCanBeCancelled(self):
-        materialId = saveMaterial(self.connection, self.projectId, "Tiles")
+        materialId = saveMaterial(self.connection, self.projectId, "TILES")
+        childId = saveMaterial(
+            self.connection, self.projectId, "Glue")
         view = ProjectMaterialsView(self.root, self.connection, self.projectId, lambda: None)
+        self.assertFalse(
+            view.isEditableCell(str(childId), "progress"))
+        view.startEdit(str(childId), "progress")
+        self.assertIsNone(view.editor)
         with patch.object(view.table, "bbox", return_value=(0, 0, 180, 22)):
             view.startEdit(str(materialId), "progress")
         self.assertIsNotNone(view.editor)
@@ -3408,6 +3602,32 @@ class TestTableEditing(unittest.TestCase):
         self.assertEqual(
             {item.concept: item.units for item in loadTicketItems(self.connection, ticketId)},
             {"Garden item": "1", "Unassigned": "1", "Roof item": "2"})
+
+    def testPhaseTicketViewIncludesChildDirectMovements(self):
+        phase = saveMaterial(
+            self.connection, self.projectId, "STRUCTURE")
+        child = saveMaterial(
+            self.connection, self.projectId, "Tiles")
+        ticketId = ensureTicket(self.connection, None)
+        saveTicketItems(self.connection, ticketId, [
+            Item("Tile item", projectId=self.projectId,
+                 materialId=child, ticketId=ticketId)])
+        movementId = self.connection.execute(
+            "INSERT INTO movements (date, type, description, cents) "
+            "VALUES ('2026-12-03', 'Gasto', 'Tile movement', -500)"
+        ).lastrowid
+        self.connection.execute(
+            "INSERT INTO project_material_movements "
+            "(materialId, movementId) VALUES (?, ?)",
+            (child, movementId))
+        view = TicketsView(
+            self.root, self.connection, lambda: None)
+        self.assertTrue(
+            view.showProjectTickets(self.projectId, phase))
+        self.assertEqual(
+            [item.concept for item in view.items],
+            ["Tile item", ""])
+        self.assertEqual(view.items[1].materialId, child)
 
     def testProjectItemsDoNotSwitchTabsWhenTicketEditIsInvalid(self):
         ticketId = ensureTicket(self.connection, None)

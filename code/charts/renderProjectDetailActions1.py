@@ -10,7 +10,8 @@ from manageProjects import projectRows
 from showExpenseCategories import categoryColor
 from projectTickets.loadProjectCharts import (
     loadProjectChartOverview, loadProjectChartRows,
-    loadProjectDetailChart)
+    loadProjectDetailChart, loadProjectDetailPhaseChart)
+from projectTickets.loadProjectData import isProjectPhase
 from chartTooltip import bindChartTooltip
 from manageProjectChartBars import drawOverview, groupProjectBars
 from renderProjectChartBudget import drawBudgetPie
@@ -31,7 +32,9 @@ class ProjectDetailChartViewActions1Mixin:
         self.onOpenTickets = onOpenTickets
         self.onOpenGroup = onOpenGroup
         self.projectMetrics = (0, 0, 0, 0)
+        self.showPhases = tk.BooleanVar(value=False)
         self.materialRows = []
+        self.phaseLabels = {}
         header = ttk.Frame(self)
         header.pack(fill="x")
         chartFrame = ttk.Frame(self)
@@ -73,11 +76,20 @@ class ProjectDetailChartViewActions1Mixin:
             variable=self.proportional)
         self.proportionalOption.pack(
                 side="left", padx=(8, 0))
+        ttk.Checkbutton(
+            self.chartControls, text="Phases",
+            variable=self.showPhases,
+            command=self.refresh).pack(side="left", padx=(8, 0))
         self.refresh()
 
     def refresh(self):
-        self.projectMetrics, self.materialRows = loadProjectDetailChart(
+        self.projectMetrics, materialRows = loadProjectDetailChart(
             self.connection, self.projectId)
+        phaseRows, self.phaseLabels = loadProjectDetailPhaseChart(
+            self.connection, self.projectId)
+        self.materialRows = (
+            phaseRows if self.showPhases.get() else
+            [row for row in materialRows if not isProjectPhase(row[0])])
         if self.getMaterialOrder is not None and self.getMaterialOrder() == "ByStatus":
             self.materialRows.sort(key=lambda row: row[3] >= 100)
         self.draw()
@@ -102,7 +114,9 @@ class ProjectDetailChartViewActions1Mixin:
             self.canvas, 12, 8, leftWidth - 24, "Project", self.projectMetrics, spacing=22)
         pieTop = overviewBottom + 12
         drawBudgetPie(
-            self.canvas, 12, pieTop, leftWidth - 24, "Budget by material",
+            self.canvas, 12, pieTop, leftWidth - 24,
+            "Budget by phase" if self.showPhases.get()
+            else "Budget by material",
             [(row[0], row[1]) for row in self.materialRows], percentage, height,
             maxDiameter=max(0, height - pieTop - 34))
         comparisonLeft = max(leftWidth, self.canvas.bbox("budgetPie")[2] + 12)
@@ -113,16 +127,11 @@ class ProjectDetailChartViewActions1Mixin:
         available = viewportWidth - comparisonLeft - 28
         if sum(sourceWidths) > available: self.enableCompactX()
         compact = self.compactX.get()
-        bars = (
-            list(self.materialRows)
-            if compact
-            else groupProjectBars(self.materialRows, percentage))
-        self.groupedMaterialIds = (
-            tuple(row[4] for row in splitSmallRows(
-                self.materialRows, percentage)[1])
-            if percentage is not None and not compact else ())
-        widths = sourceWidths if compact else [
-            max(110, nameFont.measure(row[0]) + 15) for row in bars]
+        bars = list(self.materialRows)
+        self.groupedMaterialIds = ()
+        widths = [
+            max(110, nameFont.measure(row[0]) + 15)
+            for row in bars]
         compact, groupWidths = getBarLayout(
             widths, available,
             28 if self.stacked.get() else 70, compact)

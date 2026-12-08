@@ -129,9 +129,6 @@ class ExpenseCategoryChartActions6Mixin:
     def monthTooltipText(self, month):
         values = dict(self.displayRows).get(month, {})
         if self.supercategoryMode.get():
-            spent = sum(values.get(
-                category, 0)
-                for category in self.displayCategories)
             amounts = self.supercategoryAmounts.get(month, {})
             lines = [month]
             for category in self.displayCategories:
@@ -139,9 +136,15 @@ class ExpenseCategoryChartActions6Mixin:
                     f"{category}: "
                     f"{round(values.get(category, 0))}% "
                     f"({formatWholeAmount(amounts.get(category, 0))})")
+            expenses = sum(
+                amount for category, amount in amounts.items()
+                if category != "Saved")
+            income = self.monthIncome.get(month, 0)
             lines.extend((
-                f"Total: {round(min(100, spent))}%",
-                "Ideal total: 100%"))
+                f"Income: {formatAmount(income)}",
+                f"Expenses: {formatAmount(expenses)}",
+                f"Saved: {formatAmount(amounts.get(
+                    'Saved', income - expenses))}"))
             return "\n".join(lines)
         original = dict(self.rows).get(month, {})
         spent = sum(original.values())

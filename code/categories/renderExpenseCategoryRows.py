@@ -62,7 +62,9 @@ class RenderExpenseCategoryRowsMixin:
 
     def drawExpenseCategoryRows(
             self, rows, categories, segments, stacked, barWidth,
-            slotWidth, groupWidth, top, bottom, maximum, minimum):
+            slotWidth, groupWidth, top, bottom, maximum, minimum,
+            budgetSummaries=None):
+        budgetSummaries = budgetSummaries or {}
         for index, (month, values) in enumerate(rows):
             ordered = segments[month]
             contentWidth = barWidth if stacked else slotWidth * len(ordered)
@@ -153,5 +155,11 @@ class RenderExpenseCategoryRowsMixin:
                                                   fill="white", tags=("category-value", "value-inside", f"month:{month}"))
                     self.barDetails[text] = self.barDetails[bar]
             self.chart.create_text((index + 0.5) * groupWidth, bottom + 5, text=month, anchor="n", tags=(f"month:{month}",))
+            percentage = budgetSummaries.get(month, (0, 0, None))[2]
+            if percentage is not None:
+                self.chart.create_text(
+                    (index + 0.5) * groupWidth, top - 3,
+                    text=f"{percentage}%", anchor="s",
+                    tags=("budget-percentage", f"month:{month}"))
             drawMonthCheck(self.chart, (index + 0.5) * groupWidth, bottom + 26, month, self.selectedMonths)
             self.chart.tag_raise("saved-negative")

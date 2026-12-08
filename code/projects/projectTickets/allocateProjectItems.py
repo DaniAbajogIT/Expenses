@@ -2,23 +2,49 @@ from projectTickets.calculateProjectBudget import PROJECT_BUDGET_SQL
 
 
 def ensureProjectAllocations(connection):
+    connection.execute("DROP VIEW IF EXISTS project_item_allocations")
+    connection.execute("DROP VIEW IF EXISTS project_item_allocation_targets")
     connection.execute(
-        "CREATE VIEW IF NOT EXISTS project_item_allocations AS "
+        "CREATE VIEW project_item_allocation_targets AS "
         "SELECT mi.id AS itemId, material.id AS materialId, "
-        "CASE WHEN mi.materialId > 0 THEN mi.totalCents ELSE "
-        "(CASE WHEN mi.totalCents < 0 THEN -1 ELSE 1 END) * ("
-        "ABS(mi.totalCents) / (SELECT COUNT(*) FROM project_materials countMaterial "
-        "WHERE countMaterial.projectId = material.projectId) + "
-        "CASE WHEN (SELECT COUNT(*) FROM project_materials earlier "
-        "WHERE earlier.projectId = material.projectId "
-        "AND earlier.id < material.id) < "
-        "ABS(mi.totalCents) % (SELECT COUNT(*) FROM project_materials countMaterial "
-        "WHERE countMaterial.projectId = material.projectId) "
-        "THEN 1 ELSE 0 END) END AS cents "
+        "material.sortOrder, mi.totalCents "
         "FROM movement_items mi JOIN project_materials material ON "
-        "(mi.materialId > 0 AND material.id = mi.materialId) OR "
+        "material.stage GLOB '*[abcdefghijklmnopqrstuvwxyz]*' OR "
+        "material.stage NOT GLOB '*[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*' "
+        "WHERE material.projectId = COALESCE("
+        "(SELECT projectId FROM project_materials "
+        "WHERE id = mi.materialId), mi.projectId) "
+        "AND ("
         "((mi.materialId IS NULL OR mi.materialId <= 0) "
-        "AND mi.projectId > 0 AND material.projectId = mi.projectId)")
+        "AND mi.projectId > 0) "
+        "OR (mi.materialId > 0 AND material.id = mi.materialId) "
+        "OR EXISTS ("
+        "SELECT 1 FROM project_materials phase "
+        "WHERE phase.id = mi.materialId "
+        "AND phase.stage GLOB '*[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*' "
+        "AND phase.stage NOT GLOB '*[abcdefghijklmnopqrstuvwxyz]*' "
+        "AND (material.sortOrder, material.id) > "
+        "(phase.sortOrder, phase.id) "
+        "AND NOT EXISTS ("
+        "SELECT 1 FROM project_materials nextPhase "
+        "WHERE nextPhase.projectId = phase.projectId "
+        "AND (nextPhase.sortOrder, nextPhase.id) > "
+        "(phase.sortOrder, phase.id) "
+        "AND (nextPhase.sortOrder, nextPhase.id) < "
+        "(material.sortOrder, material.id) "
+        "AND nextPhase.stage GLOB '*[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*' "
+        "AND nextPhase.stage NOT GLOB '*[abcdefghijklmnopqrstuvwxyz]*')))")
+    connection.execute(
+        "CREATE VIEW project_item_allocations AS "
+        "SELECT itemId, materialId, "
+        "(CASE WHEN totalCents < 0 THEN -1 ELSE 1 END) * ("
+        "ABS(totalCents) / COUNT(*) OVER (PARTITION BY itemId) + "
+        "CASE WHEN ROW_NUMBER() OVER ("
+        "PARTITION BY itemId ORDER BY sortOrder, materialId) <= "
+        "ABS(totalCents) % COUNT(*) OVER (PARTITION BY itemId) "
+        "THEN 1 ELSE 0 END) AS cents "
+        "FROM project_item_allocation_targets"
+    )
     newProject = (
         "COALESCE((SELECT projectId FROM project_materials "
         "WHERE id = NEW.materialId), NEW.projectId)")

@@ -68,6 +68,11 @@ def initializeExpenseApplicationState(self, window, connection, workspace, multi
     self.categoryMerges = {}
     self.categoryColors = {}
     self.categoryNames = []
+    colorMode = self.connection.execute(
+        "SELECT value FROM app_settings "
+        "WHERE key = 'view_color_mode'").fetchone()
+    self.colorMode = tk.StringVar(
+        value=colorMode[0] if colorMode else "user")
     refundSetting = self.connection.execute(
         "SELECT value FROM app_settings WHERE key = 'card_refunds_offset_expenses'").fetchone()
     self.cardRefundsOffsetExpenses = tk.BooleanVar(
@@ -119,7 +124,7 @@ def buildSettingsMenu(self, menu):
     settingsMenu.add_separator()
     settingsMenu.add_checkbutton(
         label="Alternate row colors", variable=self.tableAlternateRows,
-        command=self.changeTableVisualization)
+        command=self.changeTableVisualization, state="disabled")
     settingsMenu.add_checkbutton(
         label="Category color in text", variable=self.tableCategoryText,
         command=self.changeTableVisualization)
@@ -145,4 +150,17 @@ def buildSettingsMenu(self, menu):
     settingsMenu.add_command(
         label="Set Chart font size...",
         command=self.editGeneralFontSize)
+    settingsMenu.add_separator()
+    colorsMenu = tk.Menu(settingsMenu, tearoff=False)
+    colorsMenu.add_radiobutton(
+        label="No colors", variable=self.colorMode,
+        value="none", command=lambda: self.changeColorMode("none"))
+    colorsMenu.add_radiobutton(
+        label="User colors", variable=self.colorMode,
+        value="user", command=lambda: self.changeColorMode("user"))
+    colorsMenu.add_separator()
+    colorsMenu.add_command(
+        label="Edit all colors...",
+        command=self.editAllColors)
+    settingsMenu.add_cascade(label="Colors", menu=colorsMenu)
     menu.add_cascade(label="View", menu=settingsMenu)

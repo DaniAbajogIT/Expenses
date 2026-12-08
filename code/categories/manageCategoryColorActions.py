@@ -51,6 +51,8 @@ def saveCategoryColorAction(application, name, color):
             target.expenseCategoryChart.rows,
             target.expenseCategoryChart.categories,
             categoryColors=target.categoryColors)
+        if hasattr(target, "applyColorMode"):
+            target.applyColorMode()
     return True
 
 

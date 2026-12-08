@@ -59,10 +59,11 @@ class MonthlyTotalsTableActions3Mixin:
             self.winfo_screenwidth() <= 1440)
         for month, income, expenses in sorted(self.rows, key=lambda row: row[0], reverse=self.monthDescending):
             values = self.categoryRows.get(month, {})
+            fullMonthIncome = self.fullMonthIncome.get(month, income)
             grouped = dict(next((
                 grouped for label, grouped in supercategoryRows(
                     [(month, values)], self.categoryTypes,
-                    self.categoryMerges, {month: income})
+                    self.categoryMerges, {month: fullMonthIncome})
                 if label == month), {}))
             displayValues = {**values, **grouped}
             summaryValues = {
@@ -73,7 +74,7 @@ class MonthlyTotalsTableActions3Mixin:
             rows.append((month, *(summaryValues[name] for name, _ in summaries),
                          *((
                             (
-                                f"{round(displayValues.get(category, 0) * 100 / income) if income else 0}%"
+                                f"{round(displayValues.get(category, 0) * 100 / fullMonthIncome) if fullMonthIncome else 0}%"
                                 + ("" if compactSupercategories else
                                    f" ({formatWholeAmount(displayValues.get(category, 0))})"))
                             if category in SUPERCATEGORIES
@@ -137,22 +138,36 @@ class MonthlyTotalsTableActions3Mixin:
             period = self.rowKinds[item]
             if column in self.columnKinds:
                 category = self.columnKinds[column]
-                return (self.categoryRows.get(period, {}).get(category, 0),
-                        self.budgetLimits.get((period, category)))
+                return (
+                    self.budgetCategorySpent(period, category),
+                    self.budgetLimits.get((period, category)))
             if column != "expenses": return None
         else:
             if column not in self.columnKinds: return None
             period = self.columnKinds[column]
             if item in self.categoryRowIds:
                 category = self.rowKinds[item]
-                return (self.categoryRows.get(period, {}).get(category, 0),
-                        self.budgetLimits.get((period, category)))
+                return (
+                    self.budgetCategorySpent(period, category),
+                    self.budgetLimits.get((period, category)))
             if self.summaryRowKinds.get(item) != "expenses": return None
         spent = next((expenses for label, _, expenses in self.rows if label == period), 0)
         limits = [limit for (label, _), limit in self.budgetLimits.items() if label == period]
         missing = any(amount > 0 and (period, category) not in self.budgetLimits
                       for category, amount in self.categoryRows.get(period, {}).items())
         return spent, sum(limits) if limits and not missing else None
+
+    def budgetCategorySpent(self, period, category):
+        values = self.categoryRows.get(period, {})
+        if category not in SUPERCATEGORIES: return values.get(category, 0)
+        income = next(
+            (income for month, income, _ in self.rows if month == period),
+            0)
+        income = self.fullMonthIncome.get(period, income)
+        grouped = dict(supercategoryRows(
+            [(period, values)], self.categoryTypes,
+            self.categoryMerges, {period: income}))
+        return grouped[period][category]
 
     def selectCategoryCell(self, event):
         if self.table.identify_region(event.x, event.y) != "cell": return

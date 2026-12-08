@@ -44,7 +44,7 @@ class ManageExpenseSettingsMixinLoadexpensesettings:
 
     def loadTableVisualization(self):
         visualization = self.readTableVisualization()
-        self.tableAlternateRows.set(visualization["alternateRows"])
+        self.tableAlternateRows.set(True)
         self.tableCategoryText.set(visualization["categoryText"])
         self.tableCategoryCells.set(visualization["categoryCells"])
         self.tableBorders.set(visualization["borders"])

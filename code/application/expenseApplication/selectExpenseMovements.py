@@ -22,6 +22,7 @@ class SelectExpenseMovementsMixin:
         for chart in (self.monthlyChart.chart, self.expenseCategoryChart.chart):
             updateMonthChecks(chart, self.selectedMonths)
         self.updateMonthlyDetail()
+        self.loadAvailableConcepts()
         self.tabs.select(self.monthlyFrame)
         self.updateSummary()
 

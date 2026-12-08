@@ -12,16 +12,37 @@ class ManageExpenseCategoriesMixinActions2Mixin:
         self.categoryNames = names
         self.budgetPeriods = periods
         self.categoryBudgets = budgets
-        budgetColumns = tuple(f"budget{identifier}" for identifier, _, _, _ in periods)
+        latestBudget = max(
+            periods,
+            key=lambda period: (period[1] or "", period[0]),
+            default=None)
+        orderedPeriods = (
+            (latestBudget, *(period for period in periods
+                             if period != latestBudget))
+            if latestBudget is not None else ())
+        budgetColumns = tuple(
+            f"budget{identifier}"
+            for identifier, _, _, _ in orderedPeriods)
+        spendingMonths = categorySpendingMonths(
+            self.selectedMonths,
+            (month for month, _, _ in self.monthlyChart.rows),
+            self.categorySpendingMonths,
+            self.activeDateDescending)
+        spendingColumns = tuple(
+            f"spent{month.replace('-', '')}" for month in spendingMonths)
+        orderedColumns = (
+            "name",
+            *budgetColumns[:1], *spendingColumns,
+            *budgetColumns[1:], "type", "merged", "mean", "total")
+        displayedColumns = (
+            orderedColumns if self.showCategoryMerges
+            else tuple(
+                column for column in orderedColumns
+                if column != "merged"))
+        self.availableConcepts.configure(displaycolumns=())
+        self.availableConcepts.configure(columns=orderedColumns)
         self.availableConcepts.configure(
-            columns=("name", "type", "merged", "total", "mean",
-                     *budgetColumns),
-            displaycolumns=(
-                ("name", "type", "merged", "total", "mean",
-                 *budgetColumns)
-                if self.showCategoryMerges
-                else ("name", "type", "total", "mean",
-                      *budgetColumns)))
+            displaycolumns=displayedColumns)
         self.availableConcepts.heading("name", text="Category")
         self.availableConcepts.heading("type", text="Type")
         self.availableConcepts.heading("merged", text="Merged into")
@@ -33,12 +54,30 @@ class ManageExpenseCategoriesMixinActions2Mixin:
         self.availableConcepts.column("merged", width=180)
         self.availableConcepts.column("total", width=110, anchor="e")
         self.availableConcepts.column("mean", width=110, anchor="e")
-        for column, (_, startDate, endDate, name) in zip(budgetColumns, periods):
+        monthTotals = self.categoryMonthlyExpenseTotals()
+        for month, column in zip(spendingMonths, spendingColumns):
+            monthName = (
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November",
+                "December")[int(month[5:7]) - 1]
+            spent = sum(monthTotals.get(month, {}).values())
+            title = f"{monthName} · {formatAmount(spent)}"
+            self.availableConcepts.heading(column, text=title)
+            width = max(
+                120,
+                font.nametofont(
+                    "TkHeadingFont",
+                    root=self.availableConcepts).measure(title) + 30)
+            self.availableConcepts.column(column, width=width, anchor="e")
+        for column, (_, startDate, endDate, name) in zip(
+                budgetColumns, orderedPeriods):
             identifier = int(column[6:])
             total = sum(
                 cents for (category, period), cents in budgets.items()
                 if period == identifier)
-            title = f"{name or 'Budget'} · {formatAmount(total)}"
+            title = (
+                f"Budget {name}" if name else "Budget"
+            ) + f" · {formatAmount(total)}"
             self.availableConcepts.heading(column, text=title)
             width = max(140, font.nametofont("TkHeadingFont", root=self.availableConcepts).measure(title) + 30)
             self.availableConcepts.column(column, width=width, anchor="e")
@@ -65,22 +104,59 @@ class ManageExpenseCategoriesMixinActions2Mixin:
             target = self.categoryMerges.get(name, name)
             total = totals.get(target, 0)
             mean = round(total / monthCount) if monthCount else 0
-            values = [formatAmount(budgets[(name, identifier)])
-                      if (name, identifier) in budgets else ""
-                      for identifier, _, _, _ in periods]
+            spendingValues = [
+                formatAmount(monthTotals.get(month, {}).get(target, 0))
+                for month in spendingMonths]
+            budgetValues = {
+                identifier: (
+                    formatAmount(budgets[(name, identifier)])
+                    if (name, identifier) in budgets else "")
+                for identifier, _, _, _ in orderedPeriods}
             self.availableConcepts.insert(
                 "", "end",
-                values=(name, categoryTypes.get(name, "Variable"),
-                        self.categoryMerges.get(name, ""),
-                        formatAmount(total),
-                        formatAmount(mean), *values))
+                values=(
+                    name,
+                    categoryTypes.get(name, "Variable"),
+                    *(budgetValues[int(column[6:])]
+                      for column in budgetColumns[:1]),
+                    *spendingValues,
+                    *(budgetValues[int(column[6:])]
+                      for column in budgetColumns[1:]),
+                    self.categoryMerges.get(name, ""),
+                    formatAmount(mean), formatAmount(total)))
         self.availableConcepts.insert(
             "", "end", iid="__new",
-            values=("", "", "", "", "", *("" for _ in periods)),
+            values=(
+                "", "",
+                *("" for _ in budgetColumns[:1]),
+                *("" for _ in spendingMonths),
+                *("" for _ in budgetColumns[1:]),
+                "", "", ""),
             tags=("newCategory",))
         self.availableConceptsFilter.load()
         self.categoryEntry.configure(values=("", *names))
         return names
+
+    def changeCategorySpendingMonthCount(self, event=None):
+        try:
+            count = int(self.categorySpendingMonthCount.get())
+            if not 1 <= count <= 24: raise ValueError
+        except (TypeError, ValueError):
+            self.categorySpendingMonthCount.set(
+                str(self.categorySpendingMonths))
+            messagebox.showerror(
+                "Months shown", "Enter a number from 1 to 24.",
+                parent=self.window)
+            return False
+        if count == self.categorySpendingMonths: return True
+        if not self.viewSettings.save(
+                "categorySpendingMonths", count):
+            self.categorySpendingMonthCount.set(
+                str(self.categorySpendingMonths))
+            return False
+        self.categorySpendingMonths = count
+        self.loadAvailableConcepts()
+        return True
 
     def toggleCategoryMerges(self):
         selection = self.availableConcepts.selection()

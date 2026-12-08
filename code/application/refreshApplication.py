@@ -158,6 +158,7 @@ def renderRefreshCharts(
     except ValueError as error:
         application.monthlyChart.setRows(
             [], error=f"Cannot show chart: {error}")
+    application.loadAvailableConcepts()
     application.updateExpenseCategories(
         application.reportedMovements)
     adjustment = state["adjustment"]
@@ -192,8 +193,8 @@ def refreshApplicationAction(application):
     state = loadRefreshSnapshot(application)
     invalidDates, refundSetting = prepareRefreshPeriod(
         application, state)
-    application.loadAvailableConcepts()
     renderRefreshCharts(
         application, state, invalidDates, refundSetting)
     renderRefreshTables(application, state)
     application.updateSummary()
+    application.applyColorMode(applyTableColors=False)
